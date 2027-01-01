@@ -42,19 +42,29 @@ PLUGIN_SQUEEZEDSP_OUTPUT_BITS_HELP
 PLUGIN_SQUEEZEDSP_OUTPUT_BITS_PCM
 	EN	PCM matches the input.
 
-PLUGIN_SQUEEZEDSP_OUTPUT_MATCH
-	EN	Sample rate matches input
+PLUGIN_SQUEEZEDSP_OUTPUT_MODE
+	EN	Sample rate
 
-PLUGIN_SQUEEZEDSP_OUTPUT_MATCH_HELP
-	EN	Each track keeps its own sample rate, unless the player or the format cannot take it.
-		Turn off to choose a limit.
+PLUGIN_SQUEEZEDSP_OUTPUT_MODE_HELP
+	EN	Match input: each track keeps its own rate, or the nearest the player and format can take. Best for most.
+		Highest: each track is raised to the highest multiple of its own rate that they can take.
+		Fixed: every track is resampled to one rate, for systems that handle rate changes badly.
+		Highest and Fixed can need a lot more processing, so take care on a small server such as a Raspberry Pi.
+
+PLUGIN_SQUEEZEDSP_OUTPUT_MATCH
+	EN	Match input
+
+PLUGIN_SQUEEZEDSP_OUTPUT_HIGHEST
+	EN	Highest
+
+PLUGIN_SQUEEZEDSP_OUTPUT_FIXED
+	EN	Fixed
 
 PLUGIN_SQUEEZEDSP_OUTPUT_RATE
-	EN	Highest sample rate
+	EN	Fixed rate
 
 PLUGIN_SQUEEZEDSP_OUTPUT_RATE_HELP
-	EN	Tracks above this are brought down to the highest multiple of 44.1 or 48 kHz
-		below it, whichever fits the track. Others keep their rate.
+	EN	Every track is sent at this rate. Only the rates that the player and format take are shown.
 
 PLUGIN_SQUEEZEDSP_OUTPUT_PLAYER
 	EN	This player takes: %s

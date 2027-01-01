@@ -1,11 +1,13 @@
 package Plugins::SqueezeDSP::Output;
-# What the engine sends each player: the format, bit depth and highest sample rate chosen on the settings page's
+# What the engine sends each player: the format, bit depth and sample rate chosen on the settings page's
 # Output tab. They are kept in the player's settings file beside Client, as they say what the player is, not how it
 # sounds, and so that a preset does not carry one player's output to another:
-#   "Environment": { "OutputFormat": "auto", "BitDepth": 24, "MaxSampleRate": 0 }
+#   "Environment": { "OutputFormat": "auto", "BitDepth": 24, "RateMode": "match", "SampleRate": 0 }
 #   OutputFormat   auto, FLAC, WAV or MP3. auto is the first of FLAC, WAV and MP3 that the player takes
 #   BitDepth       16 or 24, not used for MP3
-#   MaxSampleRate  0 to match the input. Otherwise tracks above it are brought down, and none are raised
+#   RateMode       match: the track's own rate, or less if the player or format cannot take it
+#                  highest: the highest multiple of the track's 44.1 or 48 kHz that they take
+#                  fixed: SampleRate for every track
 # The rules name the format, and Configuration picks among them. The depth and rate are put into the command as each
 # stream starts, so a change to them does not rewrite the conf.
 use strict;
@@ -31,11 +33,14 @@ sub settings {
     my $file   = Plugins::SqueezeDSP::Utils::LoadJSONFile( Plugins::SqueezeDSP::Utils::getPrefFile($client) ) || {};
     my $env    = ref $file->{Environment} eq 'HASH' ? $file->{Environment} : {};
     my ($format) = grep { $_ eq uc( $env->{OutputFormat} // '' ) } qw(FLAC WAV MP3);
-    my $rate     = $env->{MaxSampleRate} // '';
+    my $rate     = $env->{SampleRate} // '';
+    $rate = ( grep { $_ eq $rate } @rates ) ? $rate + 0 : 0;
+    my $mode = ( grep { $_ eq ( $env->{RateMode} // '' ) } qw(highest fixed) )[0] || 'match';
     return {
         format => $format || 'auto',
         bits   => ( $env->{BitDepth} // '' ) eq '16' ? 16 : 24,
-        rate   => ( grep { $_ eq $rate } @rates ) ? $rate + 0 : 0,
+        mode   => $mode eq 'fixed' && !$rate ? 'match' : $mode,
+        rate   => $rate,
     };
 }
 
@@ -97,12 +102,14 @@ sub capabilities {
 
 # The same choice of rate as outputRate in foxLyrionDSP, and MP3SampleRate in foxAudioLib
 sub outputRate {
-    my ( $in, $max, $format ) = @_;
+    my ( $in, $max, $format, $mode ) = @_;
+    $mode ||= 'match';
+    return outputRate( $max, 0, $format ) if $mode eq 'fixed' && $max;
     my $family = $in % 11025 == 0 ? 44100 : 48000;
     return $max && $max < 48000 ? 44100 : $family if $format eq 'MP3';
     my $limit = $format eq 'FLC' ? 384000 : 768000;
     $limit = $max if $max && $max < $limit;
-    return $in    if $in <= $limit;
+    return $in    if $in <= $limit && !( $mode eq 'highest' && $max );
     return $limit if $family > $limit;
     my $rate = $family;
     $rate *= 2 while $rate * 2 <= $limit;
@@ -118,7 +125,7 @@ sub decodedRate {
     return $rate;
 }
 
-# Called as one of our streams starts. Returns the command with the player's depth and highest rate
+# Called as one of our streams starts. Returns the command with the player's depth and rate
 sub streamStart {
     my ( $transcoder, $command ) = @_;
     my $id = $transcoder->{clientid};
@@ -130,10 +137,13 @@ sub streamStart {
     my $settings = settings($client);
 
     # every engine rule ends with --bitsout and --formatout. A file's name comes before them, so take the last match
-    my $max = min( grep { $_ } $settings->{rate}, playerRate($client), $format eq 'pcm' ? MAX_ANNOUNCED_RATE : () );
+    my $mode = $settings->{mode};
+    my $max  = min( grep { $_ } playerRate($client), $format eq 'pcm' ? MAX_ANNOUNCED_RATE : () );
+    # a fixed rate that the player cannot take, such as in a sync group, becomes the highest in its family that it can
+    $max = outputRate( $settings->{rate}, $max, uc $format ) if $mode eq 'fixed';
     if ($max) {
         $command =~ s/^(.*)\s--maxSampleRate=\d+(?=\s)/$1/s;
-        $command =~ s/^(.*\s)(?=--bitsout=\d+\s)/$1--maxSampleRate=$max /s;
+        $command =~ s/^(.*\s)(?=--bitsout=\d+\s)/$1--maxSampleRate=$max --ratemode=$mode /s;
     }
     if ( $format ne 'mp3' ) {
         # raw PCM keeps the source's depth, which is what LMS expects of it
@@ -146,7 +156,7 @@ sub streamStart {
             $announce{$id} = {
                 url  => $song->currentTrack()->url,
                 bits => $bits,
-                rate => outputRate( decodedRate($transcoder), $max, uc $format ),
+                rate => outputRate( decodedRate($transcoder), $max, uc $format, $mode ),
             };
         }
     }

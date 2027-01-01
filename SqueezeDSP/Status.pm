@@ -35,11 +35,12 @@ sub _describe {
     my ($format) = $command =~ /.*\s--formatout=(\w+)/s;
     my ($bits)   = $command =~ /.*\s--bitsout=(\d+)/s;
     my ($max)    = $command =~ /.*\s--maxSampleRate=(\d+)/s;
+    my ($mode)   = $command =~ /.*\s--ratemode=(\w+)/s;
     my ($codec)  = ($transcoder->{profile} // '') =~ /^(?:SqueezeDSP:)?(\w+)-/;
 
     my $source = $transcoder->{sampleRate};
     my $in     = Plugins::SqueezeDSP::Output::decodedRate($transcoder);
-    my $rate   = Plugins::SqueezeDSP::Output::outputRate($in, $max, $format);
+    my $rate   = Plugins::SqueezeDSP::Output::outputRate($in, $max, $format, $mode);
     my $output = $format eq 'MP3'
         ? { format => 'MP3', kbps => 320, rate => $rate + 0 }
         : { format => $format eq 'FLC' ? 'FLAC' : $format, bits => $bits + 0, rate => $rate + 0 };

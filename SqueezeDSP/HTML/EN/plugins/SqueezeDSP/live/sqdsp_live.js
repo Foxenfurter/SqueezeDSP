@@ -183,7 +183,7 @@
     var FILTER_DEFAULTS = { UpsampleFilterCD: 'short-int80', UpsampleFilterHiRes: 'short-lin',
                             UpsamplePCMFilterCD: 'short-int80', UpsamplePCMFilterHiRes: 'short-lin' };
     // the tabs, in order
-    var TABS = ['signal', 'presets', 'dsp', 'src', 'pcm', 'dsd', 'peq', 'conv', 'xfeed', 'import', 'debug'];
+    var TABS = ['signal', 'presets', 'dsp', 'src', 'dsd', 'peq', 'conv', 'xfeed', 'import', 'pcm', 'debug'];
     // tabs for what this engine can't do yet: upsampling, native DSD. Built, as the rest of the
     // page expects them, but never shown
     var HIDDEN_TABS = ['src', 'dsd'];
@@ -609,11 +609,13 @@
         save();
     }
 
-    // the same for the Output tab, whose settings are beside Client, as a preset does not hold them (Output.pm)
-    function changeOutput(key, value) {
+    // the same for the Output tab, whose settings are beside Client, as a preset does not hold them (Output.pm).
+    // fixedRate: also saved, if given
+    function changeOutput(key, value, fixedRate) {
         if (!client()) { return; }
         if (!DATA.Environment || typeof DATA.Environment !== 'object') { DATA.Environment = {}; }
         DATA.Environment[key] = value;
+        if (fixedRate) { DATA.Environment.SampleRate = fixedRate; }
         GEN++;
         renderControls();
         save();
@@ -835,15 +837,14 @@
         UI.outBits = control(pp, 'outputbits', L.outputBits || 'Bit depth', L.outputBitsHelp);
         UI.outBitsSeg = segment(UI.outBits.c, [['16', '16-bit'], ['24', '24-bit']],
                                 function (v) { changeOutput('BitDepth', Number(v)); });
-        UI.outMatch = control(pp, 'outputmatch', L.outputMatch || 'Sample rate matches input', L.outputMatchHelp);
-        UI.outMatch.row.classList.add('sw-row');
-        UI.outMatchSw = UI.outMatch.c.appendChild(switchButton(function (on) {
-            changeOutput('MaxSampleRate', on ? 0 : Number(UI.outRateSel.value));
-        }));
-        UI.outRate = control(pp, 'outputrate', L.outputRate || 'Highest sample rate', L.outputRateHelp);
+        UI.outMode = control(pp, 'outputmode', L.outputMode || 'Sample rate', L.outputModeHelp);
+        UI.outModeSeg = segment(UI.outMode.c, [['match', L.outputMatch || 'Match input'], ['highest', L.outputHighest || 'Highest'],
+                                               ['fixed', L.outputFixed || 'Fixed']],
+                                function (v) { changeOutput('RateMode', v, v === 'fixed' ? Number(UI.outRateSel.value) : 0); });
+        UI.outRate = control(pp, 'outputrate', L.outputRate || 'Fixed rate', L.outputRateHelp);
         UI.outRateSel = UI.outRate.c.appendChild(make('select', 'filter'));
-        UI.outRateSel.setAttribute('aria-label', L.outputRate || 'Highest sample rate');
-        UI.outRateSel.addEventListener('change', function () { changeOutput('MaxSampleRate', Number(UI.outRateSel.value)); });
+        UI.outRateSel.setAttribute('aria-label', L.outputRate || 'Fixed rate');
+        UI.outRateSel.addEventListener('change', function () { changeOutput('RateMode', 'fixed', Number(UI.outRateSel.value)); });
         UI.outNote = pp.appendChild(make('div', 'note'));
 
         // DSD Processing: the output (with the converter off), the decoder, the encoder
@@ -1323,7 +1324,7 @@
 
     // The Output tab. can: what the player takes, { formats: 'flc,wav,mp3', auto, bits, rate, max_flc ... }
     function renderOutput(can) {
-        [UI.out, UI.outBits, UI.outMatch, UI.outRate].forEach(function (x) { x.row.classList.toggle('hide', !can); });
+        [UI.out, UI.outBits, UI.outMode, UI.outRate].forEach(function (x) { x.row.classList.toggle('hide', !can); });
         UI.outNote.textContent = '';
         if (!can) { return; }
         var env = DATA.Environment || {}, takes = String(can.formats || '').split(',');
@@ -1344,18 +1345,24 @@
         setSegment(UI.outBitsSeg, pcm ? '' : Math.min(top, num(env.BitDepth, 24) === 16 ? 16 : 24), pcm ? ['16', '24'] : []);
         UI.outBits.note.textContent = pcm ? (L.outputBitsPcm || 'PCM matches the input.') : '';
 
-        var limit = num(can['max_' + code], 48000), chosen = num(env.MaxSampleRate, 0);
-        if (OUTPUT_RATES.indexOf(chosen) < 0) { chosen = 0; }
+        // only the rates that the player and the format both take
+        var limit = num(can['max_' + code], 48000), chosen = num(env.SampleRate, 0);
         var rates = OUTPUT_RATES.filter(function (r) { return r <= limit; });
-        setSwitch(UI.outMatchSw, !chosen, !rates.length);
+        var mode = env.RateMode === 'highest' || (env.RateMode === 'fixed' && chosen) ? env.RateMode : 'match';
+        setSegment(UI.outModeSeg, mode);
+        // one chosen for another format, or before a sync, shows as what it becomes: the highest it can be in its family.
+        // None chosen yet: 96 kHz, as higher ones are a lot of work for a small server
+        if (OUTPUT_RATES.indexOf(chosen) < 0) { chosen = 96000; }
+        while (chosen > limit && chosen > 48000) { chosen /= 2; }
+        if (rates.indexOf(chosen) < 0) { chosen = rates[rates.length - 1]; }
         var sel = UI.outRateSel;
         if (document.activeElement !== sel || sel.dataset.rates !== rates.join()) {
             sel.textContent = '';
             rates.forEach(function (r) { sel.appendChild(make('option', null, rate(r))).value = String(r); });
             sel.dataset.rates = rates.join();
         }
-        sel.value = String(chosen && rates.indexOf(chosen) >= 0 ? chosen : rates[rates.length - 1]);
-        sel.disabled = !chosen;
+        sel.value = String(chosen);
+        sel.disabled = mode !== 'fixed';
 
         var names = { flc: 'FLAC', wav: 'WAV', pcm: 'PCM', mp3: 'MP3' };
         UI.outNote.textContent = fmt(L.outputPlayer || 'This player takes: %s', takes.map(function (t) { return names[t]; })

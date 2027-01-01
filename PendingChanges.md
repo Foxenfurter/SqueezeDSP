@@ -412,10 +412,13 @@ Our own addition, not from the fork, so there is no diff.
 - **Status:** done on 2027-01-01. Tested against a separate LMS 9.0.3 on Windows with simulated players, and in Edge. Not tested on a real player, the Pi, or a UPnP bridge.
 - **Settings:** in the player's settings file, beside `Client`, and not part of a preset:
   ```json
-  "Environment": { "OutputFormat": "auto", "BitDepth": 24, "MaxSampleRate": 0 }
+  "Environment": { "OutputFormat": "auto", "BitDepth": 24, "RateMode": "match", "SampleRate": 0 }
   ```
   - `OutputFormat` is `auto`, `FLAC`, `WAV` or `MP3`. `auto` is the first of FLAC, WAV and MP3 that the player takes, and is used if the player cannot take the chosen one.
-  - `MaxSampleRate` is a maximum, 0 to match the input. Nothing is upsampled: that is U1.
+  - `RateMode` is `match`, `highest` or `fixed`. `match` keeps the track's rate if the player and format take it. `highest` raises each track to the highest multiple of 44.1 or 48 kHz in its own family that they take. `fixed` resamples every track to `SampleRate`.
+  - The page offers only the rates that the player and format both take. A fixed rate that no longer fits, as in a sync group, drops to the highest in its family that does.
+  - The engine gets `--maxSampleRate` with `--ratemode`, so the plugin and engine must ship together.
+- **Cost:** convolution runs at the output rate. CPU seconds per minute of music on the Windows PC, 265 ms FIR, WAV output: 44.1 kHz unchanged 0.33, to 88.2 kHz 1.0, to 176.4 kHz 1.9, to 192 kHz 2.2, to 768 kHz 8.2. Not measured on the Pi 3B.
 - **Limits by format:** FLAC 352.8/384 kHz, WAV 705.6/768 kHz, MP3 44.1/48 kHz. A track over the limit goes to the highest rate in its own family, so 705.6 kHz to FLAC is 352.8, not 384 kHz as before.
 - **Player limits:** read from LMS each time, for the whole sync group, and not saved. LMS is not told a player's bit depth, so the user chooses; only the first Squeezebox and the SliMP3 are held to 16 bit.
 - **Rules:** each player has rules for every format it takes. Depth and rate are put into the command as a stream starts, so changing them does not rewrite the conf.
@@ -547,6 +550,7 @@ Our own addition, not from the fork, so there is no diff.
   git diff --ignore-space-at-eol a11e1c9:LyrionDSPSettings/LyrionDSPSettings.go 9c9ab1d:engine/foxLyrionDSP/LyrionDSPSettings/LyrionDSPSettings.go
   ```
 - **Depends on:** P3, G1
+- **Partly done:** P8 raises tracks to the player's highest rate or to a fixed one, with the filter already in the engine. What is left is the choice of filter.
 - **Change:** `--upsample` and `--upfilter` take each track to the player's best rate with a chosen filter. The resampler is already here; this adds the options, rules and controls. Keep FLAC at 384 kHz or below. Off by default.
 - **Cost:** convolution then runs at the higher rate. Measure 44.1 to 176.4 kHz with a FIR on the Pi 3B before offering it there.
 - **Verify:** `go test ./LyrionDSPSettings/ ./LyrionDSPProcessAudio/`. Play 44.1, 48 and 96 kHz tracks and check the rate in the log and a gapless join. For the filters, `go test ./foxStreamResampler/` takes several minutes; `-run 'ParseChoice|SineExact|State'` is the quick check.
