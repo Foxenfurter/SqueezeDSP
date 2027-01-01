@@ -29,7 +29,9 @@ function parseLine(line) {
     const name    = m[1].trim();
     const relPath = m[2].trim();
     const parts   = relPath.split('/');
-    const source  = parts.slice(0, -1).join(' / ');
+    // the source shown as written ("GRAS 43AG-7"), not URL-encoded ("GRAS%2043AG-7")
+    const dec     = function (t) { try { return decodeURIComponent(t); } catch (e) { return t; } };
+    const source  = parts.slice(0, -1).map(dec).join(' / ');
 
     return { name, path: relPath, source };
 }
@@ -60,7 +62,10 @@ function parseLine(line) {
             .catch(err => {
                 console.error('AutoEQ: failed to load index:', err);
                 indexLoading = false;
+                // tell each waiting caller (null), so a page can say the list wasn't read
+                const waiting = pendingCallbacks;
                 pendingCallbacks = [];
+                waiting.forEach(cb => cb(null));
             });
     }
 
@@ -122,179 +127,48 @@ function parseLine(line) {
     }
 
     /*
-     * Download a file from GitHub and dispatch it through the existing
-     * SqueezeDSP file import pipeline, identical to a manual file-picker load.
-     * logFn : function(string) for status messages
+     * A headphone's best file: fetched straight from raw.githubusercontent.com by its expected names ("<name> minimum
+     * phase 48000Hz.wav", "... 44100Hz.wav", "<name> ParametricEQ.txt", in selectBestFile's order), with no
+     * api.github.com call (limited to 60 an hour per address). Only when none is there is the folder listed through the
+     * API. Resolves with { type: 'wav' | 'peq', blob } or null (nothing usable); rejects on a failed download.
      */
-	function importFile(fileObj, type, logFn, customName) {
-		const displayName = customName || fileObj.name;
-		logFn('Downloading: ' + displayName);
+    function fetchBest(entry) {
+        const dec   = function (t) { try { return decodeURIComponent(t); } catch (e) { return t; } };
+        const parts = String(entry.path).split('/').map(dec);
+        const dir   = RAW_BASE + parts.map(encodeURIComponent).join('/') + '/';
+        const head  = parts[parts.length - 1];
+        const tries = [[head + ' minimum phase 48000Hz.wav', 'wav'], [head + ' minimum phase 44100Hz.wav', 'wav'],
+                       [head + ' ParametricEQ.txt', 'peq']];
+        let i = 0;
+        function viaApi() {
+            return new Promise(function (resolve, reject) {
+                listFiles(entry.path, function (files, err) {
+                    if (err || !files) { reject(err || new Error('no file list')); return; }
+                    const best = selectBestFile(files);
+                    if (!best) { resolve(null); return; }
+                    fetch(best.fileObj.download_url)
+                        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+                        .then(blob => resolve({ type: best.type, blob: blob }), reject);
+                });
+            });
+        }
+        function next() {
+            if (i >= tries.length) return viaApi();
+            const t = tries[i++];
+            return fetch(dir + encodeURIComponent(t[0])).then(function (r) {
+                if (r.status === 404) return next();
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.blob().then(blob => ({ type: t[1], blob: blob }));
+            });
+        }
+        return next();
+    }
 
-		fetch(fileObj.download_url)
-			.then(r => {
-				if (!r.ok) throw new Error('HTTP ' + r.status);
-				return r.blob();
-			})
-			.then(blob => {
-				const mimeType = (type === 'wav') ? 'audio/wav' : 'text/plain';
-				const file     = new File([blob], displayName, { type: mimeType });
+    /* the name an import is saved under: the headphone and its source, as Fox's handleAutoEQSelection named it */
+    function fileName(entry, ext) {
+        return (entry.name + '_' + entry.source).replace(/[^a-zA-Z0-9_\-]/g, '_').replace(/_+/g, '_').substring(0, 80) + '.' + ext;
+    }
 
-				if (type === 'wav') {
-					importWavFile(file, logFn, refreshFIRWavList);
-				} else {
-					readFile(file, ConfirmREW);
-					logFn('PEQ file ready for import: ' + displayName);
-				}
-			})
-			.catch(err => logFn('Failed to download ' + displayName + ': ' + err.message));
-	}
     /* Public API */
-    return { loadIndex, search, listFiles, selectBestFile, importFile };
+    return { loadIndex, search, fetchBest, fileName };
 })();
-
-
-/*---------------------------------------------------
-  AutoEQ UI
------------------------------------------------------*/
-
-function initAutoEQUI() {
-    const input      = document.getElementById('autoeq-search');
-    const dropdown   = document.getElementById('autoeq-dropdown');
-    const statusSpan = document.getElementById('autoeq-status');
-
-    if (!input) return;
-
-    let debounceTimer = null;
-
-    /* Kick off index pre-fetch immediately so it's warm by first keystroke */
-    AutoEQIndex.loadIndex(function() {
-        if (statusSpan) statusSpan.textContent = '';
-    });
-
-    input.addEventListener('input', function () {
-        clearTimeout(debounceTimer);
-        const query = this.value.trim();
-
-        if (query.length < 2) {
-            hideDropdown(dropdown);
-            return;
-        }
-
-        debounceTimer = setTimeout(function () {
-            const results = AutoEQIndex.search(query);
-            renderDropdown(results, dropdown, input, statusSpan);
-        }, 250);
-    });
-
-    /* Close dropdown on outside click */
-    document.addEventListener('click', function (e) {
-        if (!e.target.closest('#autoeq-search-container')) {
-            hideDropdown(dropdown);
-        }
-    });
-
-    /* Keyboard nav */
-    input.addEventListener('keydown', function (e) {
-        const options = dropdown.querySelectorAll('.autoeq-option');
-        const current = dropdown.querySelector('.autoeq-option.focused');
-        let idx = Array.from(options).indexOf(current);
-
-        if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            idx = Math.min(idx + 1, options.length - 1);
-            setFocused(options, idx);
-        } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            idx = Math.max(idx - 1, 0);
-            setFocused(options, idx);
-        } else if (e.key === 'Enter' && current) {
-            e.preventDefault();
-            current.click();
-        } else if (e.key === 'Escape') {
-            hideDropdown(dropdown);
-        }
-    });
-}
-
-function setFocused(options, idx) {
-    options.forEach(o => o.classList.remove('focused'));
-    if (options[idx]) {
-        options[idx].classList.add('focused');
-        options[idx].scrollIntoView({ block: 'nearest' });
-    }
-}
-
-function renderDropdown(results, dropdown, input, statusSpan) {
-    dropdown.innerHTML = '';
-
-    if (results.length === 0) {
-        hideDropdown(dropdown);
-        return;
-    }
-
-    results.forEach(function (entry) {
-        const div = document.createElement('div');
-        div.className = 'autoeq-option';
-
-        const nameSpan   = document.createElement('span');
-        nameSpan.className = 'autoeq-name';
-        nameSpan.textContent = entry.name;
-
-        const sourceSpan = document.createElement('span');
-        sourceSpan.className = 'autoeq-source';
-        sourceSpan.textContent = entry.source;
-
-        div.appendChild(nameSpan);
-        div.appendChild(sourceSpan);
-
-        div.addEventListener('click', function () {
-            input.value = '';
-            hideDropdown(dropdown);
-            handleAutoEQSelection(entry, statusSpan);
-        });
-
-        dropdown.appendChild(div);
-    });
-
-    dropdown.style.display = 'block';
-}
-
-function hideDropdown(dropdown) {
-    if (dropdown) dropdown.style.display = 'none';
-}
-
-function handleAutoEQSelection(entry, statusSpan) {
-    const log = function (msg) {
-        if (statusSpan) statusSpan.textContent = msg;
-        if (typeof outputlist === 'function') outputlist(msg);
-    };
-
-    log('Looking up files for: ' + entry.name + ' (' + entry.source + ')');
-
-    AutoEQIndex.listFiles(entry.path, function (files, err) {
-        if (err || !files) {
-            log('Could not retrieve file list: ' + (err ? err.message : 'unknown error'));
-            return;
-        }
-
-        const best = AutoEQIndex.selectBestFile(files);
-
-        if (!best) {
-            log('No compatible file found for: ' + entry.name);
-            return;
-        }
-
-        const typeLabel = (best.type === 'wav') ? 'FIR WAV' : 'Parametric EQ';
-        log('Found ' + typeLabel + ': ' + best.fileObj.name);
-
-        // build a descriptive name: HeadphoneName_Source.ext
-        const ext         = best.fileObj.name.split('.').pop();
-        const safeName    = (entry.name + '_' + entry.source)
-                                .replace(/[^a-zA-Z0-9_\-]/g, '_')
-                                .replace(/_+/g, '_')
-                                .substring(0, 80);
-        const customName  = safeName + '.' + ext;
-
-        AutoEQIndex.importFile(best.fileObj, best.type, log, customName);
-    });
-}

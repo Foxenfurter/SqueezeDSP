@@ -10,39 +10,341 @@ PLUGIN_SQUEEZEDSP_MODULEDESC
 PLUGIN_SQUEEZEDSP_DISPLAYNAME
 	EN	Squeeze DSP
 
+# Material's title bar and player menu, where a phone has little room
+PLUGIN_SQUEEZEDSP_SHORTNAME
+	EN	SqueezeDSP
 
-PLUGIN_SQUEEZEDSP_BANDCENTER
-	EN	Band center frequency:
 
-PLUGIN_SQUEEZEDSP_BYPASS
-	EN	DSP (Off/On)
-	
 PLUGIN_SQUEEZEDSP_BYPASS_HELP
-	EN	DSP Off/On - Selecting On will enable DSP processing and selecting Off will bypass all DSP processing. This may be useful if you have multiple players and only want SqueezeDSP active on some of them.
+	EN	Turns SqueezeDSP's processing on or off for this player.
+
+PLUGIN_SQUEEZEDSP_EXACTLENGTH
+	EN	Exact length
+
+PLUGIN_SQUEEZEDSP_EXACTLENGTH_HELP
+	EN	Helps a UPnP or bridged player that gets stuck at the end of a track.
+
+PLUGIN_SQUEEZEDSP_OUTPUT
+	EN	Output
+
+PLUGIN_SQUEEZEDSP_OUTPUT_HELP
+	EN	FLAC 24-bit: works with every player.
+		WAV 24-bit: for a player that reads a WAV header (squeezelite with -W).
+
+PLUGIN_SQUEEZEDSP_OUTPUT_WAV_HELP
+	EN	A WAV stream stops at 4 GB, so long tracks at high rates won't fit:
+		about 15 min at 768 kHz, 31 min at 384 kHz, 62 min at 192 kHz.
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_NO_REDUCED
+	EN	Not for a smaller stream (MP3, Opus or Ogg Vorbis).
+
+PLUGIN_SQUEEZEDSP_PREFER_NATIVE
+	EN	"Prefer native format" is on in LMS's File Types settings. SqueezeDSP needs it off.
+
+PLUGIN_SQUEEZEDSP_PREFER_NATIVE_OFF
+	EN	Turn it off
+
+PLUGIN_SQUEEZEDSP_DSD_CUTOFF
+	EN	Low-pass
+
+PLUGIN_SQUEEZEDSP_DSD_GAIN
+	EN	Gain
+
+PLUGIN_SQUEEZEDSP_DSD_NONE
+	EN	None
+
+PLUGIN_SQUEEZEDSP_DSD_OUT_NO_DSF
+	EN	This player does not take native DSD.
+
+PLUGIN_SQUEEZEDSP_DSD_OUT_NO_REDUCED
+	EN	Not for a smaller stream (MP3, Opus or Ogg Vorbis).
+
+PLUGIN_SQUEEZEDSP_DSD_OUT_MOD
+	EN	Modulator
+
+PLUGIN_SQUEEZEDSP_DSD_OUT_STANDARD
+	EN	Standard
+
+PLUGIN_SQUEEZEDSP_DSD_OUT_ADAPTIVE
+	EN	Adaptive
+
+PLUGIN_SQUEEZEDSP_DSD_OUT_DSP
+	EN	DSP rate
+
+PLUGIN_SQUEEZEDSP_DSD_NATIVE
+	EN	Native
+
+PLUGIN_SQUEEZEDSP_DSD_INTEGRATOR
+	EN	Integrator
+
+PLUGIN_SQUEEZEDSP_DSD_INT_LIN
+	EN	Linear
+
+PLUGIN_SQUEEZEDSP_DSD_INT_INT
+	EN	Intermediate
+
+PLUGIN_SQUEEZEDSP_DSD_INT_MIN
+	EN	Minimum
+
+PLUGIN_SQUEEZEDSP_LIVE_DSD_DECODER
+	EN	Our decoder
+
+PLUGIN_SQUEEZEDSP_LIVE_DSD_LOWPASS
+	EN	%s low-pass
+
+PLUGIN_SQUEEZEDSP_LIVE_DSD_OUT_MODULATOR
+	EN	%s modulator
+
+PLUGIN_SQUEEZEDSP_LIVE_PLAYER
+	EN	Player
+
+PLUGIN_SQUEEZEDSP_LIVE_TAB_DSP
+	EN	DSP
+
+PLUGIN_SQUEEZEDSP_LIVE_TAB_SRC
+	EN	SRC
+
+PLUGIN_SQUEEZEDSP_LIVE_TAB_SIGNAL
+	EN	Signal
+
+PLUGIN_SQUEEZEDSP_DSP_ENGINE
+	EN	DSP Engine
+
+PLUGIN_SQUEEZEDSP_WIKI
+	EN	Help
+
+PLUGIN_SQUEEZEDSP_XFEED_SETTINGS
+	EN	Crossfeed Levels
+
+PLUGIN_SQUEEZEDSP_LIVE_TAB_PCM
+	EN	PCM
+
+PLUGIN_SQUEEZEDSP_LIVE_TAB_DSD
+	EN	DSD
+
+PLUGIN_SQUEEZEDSP_LIVE_TAB_PEQ
+	EN	PEQ
+
+PLUGIN_SQUEEZEDSP_LIVE_TAB_CONV
+	EN	Convolution
+
+PLUGIN_SQUEEZEDSP_LIVE_TAB_XFEED
+	EN	Crossfeed
+
+PLUGIN_SQUEEZEDSP_SRC
+	EN	Sample Rate Converter
+
+PLUGIN_SQUEEZEDSP_SRC_HELP
+	EN	Off: each track plays at its own rate.
+		PCM: every track goes to the player's top PCM rate.
+		DSD: every track goes out as DSD, for a player that plays DSD natively.
+
+PLUGIN_SQUEEZEDSP_SRC_CONVERT_TO
+	EN	Convert to
+
+PLUGIN_SQUEEZEDSP_SRC_DSD_RATE
+	EN	DSD rate
+
+PLUGIN_SQUEEZEDSP_SRC_DSD_SOURCE
+	EN	DSD sources
+
+PLUGIN_SQUEEZEDSP_SRC_DSD_SOURCE_HELP
+	EN	What happens to a DSD file.
+		DSF files are fully supported; DFF and WavPack DSD are untested.
+
+PLUGIN_SQUEEZEDSP_SRC_DSD_SOURCE_UP
+	EN	Upsample
+
+PLUGIN_SQUEEZEDSP_SRC_DSD_SOURCE_UP_HELP
+	EN	Converted to the DSD rate above, and goes through the DSP.
+
+PLUGIN_SQUEEZEDSP_SRC_DSD_SOURCE_OWN
+	EN	Source rate
+
+PLUGIN_SQUEEZEDSP_SRC_DSD_SOURCE_OWN_HELP
+	EN	Stays at its own DSD rate and goes through the DSP.
+		It's always decoded and made again, even with no DSP in use.
+
+PLUGIN_SQUEEZEDSP_SRC_DSD_SOURCE_LEAVE
+	EN	Untouched
+
+PLUGIN_SQUEEZEDSP_SRC_DSD_SOURCE_LEAVE_HELP
+	EN	Plays as if SqueezeDSP were off: no DSP, no decoding.
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_CD
+	EN	Filter, 44.1/48 kHz
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_HIRES
+	EN	Filter, HiRes
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_KAISER
+	EN	Kaiser
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_GAUSS
+	EN	Gaussian
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_HALFBAND
+	EN	Half-band
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_SLOW
+	EN	Slow roll-off
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_NONRING
+	EN	Non-ringing
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_SHORT
+	EN	Short
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_MEDIUM
+	EN	Medium
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_LONG
+	EN	Long
+
+PLUGIN_SQUEEZEDSP_SRC_FILTER_XLONG
+	EN	Extra-long
+
+PLUGIN_SQUEEZEDSP_PCM_PROC
+	EN	PCM Processing Settings
+
+PLUGIN_SQUEEZEDSP_PCM_PROC_HELP
+	EN	What a PCM stream goes out as: FLAC or WAV.
+
+PLUGIN_SQUEEZEDSP_DSD_PROC
+	EN	DSD Processing Settings
+
+PLUGIN_SQUEEZEDSP_DSD_PROC_HELP
+	EN	How a DSD file is decoded, and how DSD is made.
+
+PLUGIN_SQUEEZEDSP_DSD_TO_PCM
+	EN	DSD to PCM
+
+PLUGIN_SQUEEZEDSP_DSD_TO_DSD
+	EN	DSD to DSD
+
+PLUGIN_SQUEEZEDSP_DSD_DECODER
+	EN	Decoder
+
+PLUGIN_SQUEEZEDSP_DSD_ENCODER
+	EN	Encoder
+
+PLUGIN_SQUEEZEDSP_LIVE_DSP_OFF_TAB
+	EN	DSP is off for this player.
+
+PLUGIN_SQUEEZEDSP_LIVE_RG_MODE
+	EN	Mode
+
+PLUGIN_SQUEEZEDSP_LIVE_RG_SMART
+	EN	Smart
+
+PLUGIN_SQUEEZEDSP_LIVE_RG_TRACK
+	EN	Track only
+
+PLUGIN_SQUEEZEDSP_LIVE_RG_ALBUM
+	EN	Album only
+
+PLUGIN_SQUEEZEDSP_LIVE_RESET
+	EN	Reset
+
+PLUGIN_SQUEEZEDSP_LIVE_CLEAR_LOG
+	EN	Clear
+
+PLUGIN_SQUEEZEDSP_LIVE_ADD
+	EN	Add
+
+PLUGIN_SQUEEZEDSP_LIVE_BAND
+	EN	Band %s
+
+PLUGIN_SQUEEZEDSP_LIVE_REMOVE
+	EN	Remove
+
+PLUGIN_SQUEEZEDSP_LIVE_REW_ASK
+	EN	Load the settings:
+
+PLUGIN_SQUEEZEDSP_LIVE_WAV_ASK
+	EN	Import the filter impulse response file:
+
+PLUGIN_SQUEEZEDSP_LIVE_FILE_LOADED
+	EN	%s loaded
+
+PLUGIN_SQUEEZEDSP_LIVE_FILE_IMPORTED
+	EN	%s imported
+
+PLUGIN_SQUEEZEDSP_LIVE_FILE_FAILED
+	EN	%s not imported
+
+PLUGIN_SQUEEZEDSP_LIVE_FILE_TYPE
+	EN	Only a .txt (REW) or .wav (FIR) file
+
+PLUGIN_SQUEEZEDSP_LIVE_FILE_ONE
+	EN	One file at a time
+
+PLUGIN_SQUEEZEDSP_LIVE_FILE_NOFILTERS
+	EN	%s holds no filters
+
+PLUGIN_SQUEEZEDSP_LIVE_AEQ_FETCH
+	EN	Downloading %s
+
+PLUGIN_SQUEEZEDSP_LIVE_AEQ_NONE
+	EN	No filter found for %s
+
+PLUGIN_SQUEEZEDSP_LIVE_AEQ_FAILED
+	EN	%s: download failed
+
+PLUGIN_SQUEEZEDSP_LIVE_AEQ_INDEX_FAILED
+	EN	The AutoEQ list could not be read
+
+PLUGIN_SQUEEZEDSP_DEBUG_LOG
+	EN	Debug
+
+PLUGIN_SQUEEZEDSP_DEBUG_LOG_HELP
+	EN	Writes the engine's debug lines to squeezedsp.log, for every player, from the next track.
+		Leave it off unless you're chasing a problem.
+
+PLUGIN_SQUEEZEDSP_LIVE_CLIPPING
+	EN	Clipping
+
+PLUGIN_SQUEEZEDSP_LIVE_CLIP_NONE
+	EN	None: peak %s
+
+PLUGIN_SQUEEZEDSP_LIVE_CLIP_YES
+	EN	Clipped: peak %s
+
+PLUGIN_SQUEEZEDSP_LIVE_CLIP_HISTORY
+	EN	The last tracks' peaks, oldest first
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_NO_MAX
+	EN	This player does not report its highest sample rate.
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_NO_HOOK
+	EN	This LMS gives SqueezeDSP no way to pick the rate of each track.
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_TARGET
+	EN	Target rate
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_MAX
+	EN	Max rate
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_MAX_NONE
+	EN	DAC max
 
 PLUGIN_SQUEEZEDSP_LOUDNESS
 	EN	Loudness
 	
 PLUGIN_SQUEEZEDSP_LOUDNESS_HELP
-	EN	Loudness - Switching this on will boost Bass and Treble when playing at lower volumes.
-	
+	EN	Lifts bass and treble at low volume, as your ears hear less of both when it's quiet.
 PLUGIN_SQUEEZEDSP_LOUDLEVEL
 	EN	Listening Level
 	
 PLUGIN_SQUEEZEDSP_LOUDLEVEL_HELP
-	EN	Measure the db level at 1000 Hz when playing at lower volumes, or use 70 db as a default.
-	
-PLUGIN_SQUEEZEDSP_LOUDNESS_OFF
-	EN	(Off)
-
+	EN	The level you listen at, in dB SPL at 1 kHz.
+		Measure it if you can; 70 is a good start.
 PLUGIN_SQUEEZEDSP_PREAMP
 	EN	Preamp (dB)
 
 PLUGIN_SQUEEZEDSP_PREAMP_HELP
-	EN	Preamp (dB) - The Preamp is used to reduce gain when DSP is being used. This is important because the applying corrections can boost gain levels significantly at certain frequencies and introduce Clipping into the signal. 
-
-PLUGIN_SQUEEZEDSP_FLATNESS_FLAT
-	EN	(Flat)
+	EN	Lowers the level before the rest of the DSP.
+		EQ boosts can push peaks past full scale: if Clipping shows red, lower this.
 
 PLUGIN_SQUEEZEDSP_FREQ
 	EN	Freq (HZ)
@@ -50,136 +352,91 @@ PLUGIN_SQUEEZEDSP_FREQ
 PLUGIN_SQUEEZEDSP_GAIN
 	EN	Gain (dB)
 
-PLUGIN_SQUEEZEDSP_SLOPE
-	EN	Slope (0.1->1)
-
 PLUGIN_SQUEEZEDSP_SLOPE_HELP
-	EN	Slope - represents the rate of change between normal gain & shelf gain, it uses SoX logic, 0.3 shallow and 1.0 the steepest slope.
+	EN	How steep the shelf is: 0.3 gentle, 1.0 steep.
 
 PLUGIN_SQUEEZEDSP_Q_HELP
-	EN	Q - represents the bandwidth of a filter. A low Q e.g. < 1 will be a wide filter and a high Q will be a narrow (notch/peak) filter.
+	EN	How wide the band is: below 1 is wide, high values are narrow.
 
 
 PLUGIN_SQUEEZEDSP_BALANCE
 	EN	Balance
 
 PLUGIN_SQUEEZEDSP_BALANCE_HELP
-	EN	Balance -  Moving the slider left of centre decreases left channel gain and right decreases the right channel. Double-click to recentre the slider. 
-	
-	
+	EN	Left of centre lowers the right channel, right of centre the left.
+		Double-click to recentre.
 PLUGIN_SQUEEZEDSP_WIDTH
 	EN	Width
 
 PLUGIN_SQUEEZEDSP_WIDTH_HELP
-	EN	Width -  Moving the slider left of centre decreases width effect and right increases width effect. Double-click to recentre the slider. 	
+	EN	Left of centre narrows the stereo image, right of centre widens it.
+		Double-click to recentre.
 
 PLUGIN_SQUEEZEDSP_DELAY
 	EN	Delay (ms)
 
 PLUGIN_SQUEEZEDSP_DELAY_HELP
-	EN	Delay milliseconds(ms) -  0.1 ms is the equivalent of 3.43 cm or 1.372 inches. Moving the slider left of centre delays the left channel and right delays the right channel. Double-click to recentre the slider. 
-
-PLUGIN_SQUEEZEDSP_DEPTH
-	EN	Depth
+	EN	Delays one channel: left of centre the left, right of centre the right.
+		0.1 ms is about 3.4 cm. Double-click to recentre.
 
 PLUGIN_SQUEEZEDSP_PEAK
 	EN	Peak
 	
 PLUGIN_SQUEEZEDSP_PEAK_HELP
-	EN	Peak - Allows you to increase or decrease the gain at a specified frequency, Q is used to define how wide the peak is. Use the sliders to select the peak frequency, gain and Q
+	EN	Peak: raises or lowers the level around one frequency.
 
 PLUGIN_SQUEEZEDSP_HIGHSHELF
 	EN	High Shelf
 	
 PLUGIN_SQUEEZEDSP_HIGHSHELF_HELP
-	EN	High Shelf - Allows you to increase or decrease the level of high frequencies above a certain point, or "shelf." Use the sliders to select the shelf frequency, gain and slope
-	
+	EN	High Shelf: raises or lowers everything above a frequency.
 PLUGIN_SQUEEZEDSP_LOWSHELF
 	EN	Low Shelf
 	
 PLUGIN_SQUEEZEDSP_LOWSHELF_HELP
-	EN	Low Shelf - Allows you to increase or decrease the level of low frequencies below a certain point, or "shelf." Use the sliders to select the shelf frequency, gain and slope
-	
+	EN	Low Shelf: raises or lowers everything below a frequency.
 PLUGIN_SQUEEZEDSP_LOWPASS
 	EN	Low Pass
 	
 PLUGIN_SQUEEZEDSP_LOWPASS_HELP
-	EN	Low Pass - Any frequency lower than the cutoff frequency will pass through the filter unaffected, while higher frequencies will be reduced or blocked. Use the sliders to select the frequency and steepness of the filter (Q).
-	
-PLUGIN_SQUEEZEDSP_LOWPASSFREQ
-	EN	Pass Frequencies below:
-
+	EN	Low Pass: lets through what's below the frequency, cuts what's above.
 PLUGIN_SQUEEZEDSP_HIGHPASS
 	EN	High Pass
 	
 PLUGIN_SQUEEZEDSP_HIGHPASS_HELP
-	EN	High Pass - Any frequency higher than the cutoff frequency will pass through the filter unaffected, while lower frequencies will be reduced or blocked.	Use the sliders to select the frequency and steepness of the filter (Q).	
-	
-PLUGIN_SQUEEZEDSP_HIGHPASSFREQ
-	EN	Pass Frequencies above:
-
+	EN	High Pass: lets through what's above the frequency, cuts what's below.
 PLUGIN_SQUEEZEDSP_CHOSEN_VALUE
 	EN	Set.
 
-PLUGIN_SQUEEZEDSP_SETTINGS
-	EN	Settings...
-
-PLUGIN_SQUEEZEDSP_PRESETS
-	EN	Presets...
-
-PLUGIN_SQUEEZEDSP_CHOOSE_PRESET
-	EN	Load preset:
-
 PLUGIN_SQUEEZEDSP_SAVEPRESETAS
 	EN	Save settings:
-
-PLUGIN_SQUEEZEDSP_FILECHARS
-	EN	abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ -_0123456789
 
 PLUGIN_SQUEEZEDSP_PRESET_SAVED
 	EN	Preset saved.
 
 PLUGIN_SQUEEZEDSP_PRESET_HELP
-	EN	Select the preset name in the dropdown and it will automatically load. In order to save the existing settings as a new preset, enter a suitable name for the preset and press Save.<BR>Pressing Reset will set the current settings back to default
-
-PLUGIN_SQUEEZEDSP_PRESET_LOADED
-	EN	Preset loaded.
-
-PLUGIN_SQUEEZEDSP_SAVEPRESETFILE
-	EN	Save preset:
+	EN	Pick a preset to load, delete or save over.
+		Or type a new name and press Save to keep the current settings.
 
 PLUGIN_SQUEEZEDSP_ROOMCORR
 	EN	Load FIR File:
 	
 PLUGIN_SQUEEZEDSP_ROOMCORR_HELP
-	EN	Load Impulse File - Room correction is automatically applied if an Impulse file is selected. Impulse files should be wav files in mono or stereo and should be saved into the Impulse folder. It is recommended that you save your impulse files at a sampling rate of 44.1K (CD Quality)
-	
-PLUGIN_SQUEEZEDSP_CLIPPING
-	EN	Levels
-	
-PLUGIN_SQUEEZEDSP_CLIPPING_HELP
-	EN	Displays Red/Amber/Green/Blue clipping status for the last 10 tracks played by the current player.<BR>red = Clipping<BR>Amber = Borderline<BR>Green = OK<BR>Blue = Levels may be too low <BR> Detailed information can be accessed by hovering/clicking an indicator.
-	
-PLUGIN_SQUEEZEDSP_PRESETSFILES
-	EN	Presets & Files
-
+	EN	Room correction from an impulse file (WAV, mono or stereo) in the Impulse folder.
+		It applies as soon as you choose one; None turns it off.
 PLUGIN_SQUEEZEDSP_FIRSTRENGTH
 	EN	FIR Strength
 
 PLUGIN_SQUEEZEDSP_FIRSTRENGTH_HELP
-	EN	FIR filter blend 0-100%. At 0% the convolver is bypassed.
-
-PLUGIN_SQUEEZEDSP_SIGNAL
-	EN	Signal
+	EN	Blends the filtered and unfiltered sound.
+		At 0% the convolver is off.
 
 PLUGIN_SQUEEZEDSP_REPLAYGAIN
 	EN	Replay Gain
 
 PLUGIN_SQUEEZEDSP_REPLAYGAIN_HELP
-	EN	Apply ReplayGain in the DSP engine at 64-bit precision. Disable native ReplayGain in LMS player settings before enabling.
-
-PLUGIN_SQUEEZEDSP_REPLAYGAIN_WARNING
-	EN	Please disable replay gain for player in LMS
+	EN	Applies ReplayGain in the engine.
+		Turn off LMS's own ReplayGain for this player first, or the gain is applied twice.
 
 PLUGIN_SQUEEZEDSP_REPLAYGAIN_FIXED
 	EN	Fixed fallback gain (dB)
@@ -188,13 +445,11 @@ PLUGIN_SQUEEZEDSP_SPOTIFY_GAIN
 	EN	Spotify Gain (dB)
 
 PLUGIN_SQUEEZEDSP_SPOTIFY_GAIN_HELP
-	EN	Gain applied to Spotify tracks. -4.0 dB aligns Spotify (-14 LUFS) with ReplayGain 1.0 tagged libraries (-18 LUFS).
+	EN	The gain for Spotify tracks, which have no ReplayGain tags.
+		-4 dB brings them level with a ReplayGain library.
 
 PLUGIN_SQUEEZEDSP_PRESET_DELETED
 	EN	Preset deleted
-
-PLUGIN_SQUEEZEDSP_EQUALIZER_SECTION
-	EN	Equalizer
 
 PLUGIN_SQUEEZEDSP_IMPORTFILTERS
 	EN	Import Filters
@@ -203,7 +458,7 @@ PLUGIN_SQUEEZEDSP_DROPZONE
 	EN	DROP REW OR FIR WAV FILE HERE...
 
 PLUGIN_SQUEEZEDSP_CHOOSEFILE
-	EN	Choose REW or WAV File
+	EN	Choose file
 
 PLUGIN_SQUEEZEDSP_HEADPHONEEQ
 	EN	Headphone
@@ -212,7 +467,8 @@ PLUGIN_SQUEEZEDSP_HEADPHONEEQ_EXPERIMENTAL
 	EN	EQ
 
 PLUGIN_SQUEEZEDSP_HEADPHONEEQ_HELP
-	EN	Search AutoEQ headphone profiles and import 48kHz FIR WAV if available. The WAV file will appear in the FIR dropdown once imported, select it to apply.
+	EN	Finds your headphones' AutoEQ profile and imports it as a filter.
+		It is then selected in the Convolution tab.
 
 PLUGIN_SQUEEZEDSP_HEADPHONEEQ_PLACEHOLDER
 	EN	Type headphone name (min. 2 chars)...
@@ -221,11 +477,9 @@ PLUGIN_SQUEEZEDSP_CROSSFEED
 	EN	Crossfeed
 
 PLUGIN_SQUEEZEDSP_CROSSFEED_HELP
-	EN	Headphone crossfeed. Blends a small delayed portion of each channel into the other, reducing in-head localisation.
+	EN	For headphones: blends a little of each channel into the other,
+		so the sound sits less inside your head. Each step blends more.
 
-
-PLUGIN_SQUEEZEDSP_CHOOSE_RCFILTER
-	EN	Select filter:
 
 PLUGIN_SQUEEZEDSP_CHOSEN_RCFILTER
 	EN	Room correction filter loaded.
@@ -237,53 +491,127 @@ PLUGIN_SQUEEZEDSP_FILTERNONE
 	EN	None
 
 
-PLUGIN_SQUEEZEDSP_CHOOSE_SETTINGS
-	EN	Settings:
-
-PLUGIN_SQUEEZEDSP_CHOOSE_EQSETTINGS
-	EN	Select equalizer type:
-
 PLUGIN_SQUEEZEDSP_EQUALIZER
 	EN	PEQ Bands:
 
 PLUGIN_SQUEEZEDSP_EQUALIZER_HELP
-	EN	Parametric EQ - allows you to adjust the frequency, gain, and bandwidth (Q) of the equalization, giving you more fine-tuned control over the sound. 
+	EN	Parametric EQ: bands you shape by frequency, gain and width (Q).
 
-
-PLUGIN_SQUEEZEDSP_RESTART
-	EN	Please restart SqueezeCenter to finish installation.
-
-PLUGIN_SQUEEZEDSP_DELAY_UNITS
-	EN	ms
-
-PLUGIN_SQUEEZEDSP_HERTZ
-	EN	Hz
-
-PLUGIN_SQUEEZEDSP_KILOHERTZ
-	EN	kHz
-
-PLUGIN_SQUEEZEDSP_DECIBELS
-	EN	dB
-
-PLUGIN_SQUEEZEDSP_DECIBELSPEROCTAVE
-	EN	dB/Oct
 
 # Web-page strings
-
-PLUGIN_SQUEEZEDSP_HTML_EQ
-	EN	EQ
-
-PLUGIN_SQUEEZEDSP_HTML_AUDIO
-	EN	Audio
-
-PLUGIN_SQUEEZEDSP_HTML_FILTERS
-	EN	Filters
 
 PLUGIN_SQUEEZEDSP_HTML_PRESETS
 	EN	Presets
 
-PLUGIN_SQUEEZEDSP_HTML_ADVANCED
-	EN	Advanced
+# the settings page (Page.pm)
+
+PLUGIN_SQUEEZEDSP_LIVE_DSP
+	EN	DSP
+
+PLUGIN_SQUEEZEDSP_LIVE_STEEP
+	EN	Steep (Chebyshev)
+
+PLUGIN_SQUEEZEDSP_LIVE_APPLY
+	EN	Save
+
+PLUGIN_SQUEEZEDSP_LIVE_UNSAVED
+	EN	Not saved: settings will be lost unless you save now.
+
+PLUGIN_SQUEEZEDSP_LIVE_LEAVE_ASK
+	EN	Your settings are not saved and will be lost.
+
+PLUGIN_SQUEEZEDSP_LIVE_DONT_SAVE
+	EN	Don't save
+
+PLUGIN_SQUEEZEDSP_LIVE_CANCEL
+	EN	Cancel
+
+PLUGIN_SQUEEZEDSP_LIVE_LOAD
+	EN	Load
+
+PLUGIN_SQUEEZEDSP_LIVE_DELETE
+	EN	Delete
+
+PLUGIN_SQUEEZEDSP_LIVE_DELETE_ASK
+	EN	Delete the preset %s?
+
+PLUGIN_SQUEEZEDSP_LIVE_NO_PRESETS
+	EN	No presets saved yet.
+
+PLUGIN_SQUEEZEDSP_LIVE_PRESET_NAME
+	EN	Preset name
+
+PLUGIN_SQUEEZEDSP_LIVE_PATH
+	EN	Signal path
+
+PLUGIN_SQUEEZEDSP_LIVE_SPEED
+	EN	Processing speed
+
+PLUGIN_SQUEEZEDSP_LIVE_REALTIME
+	EN	%sx realtime
+
+PLUGIN_SQUEEZEDSP_LIVE_TOTAL_CPU
+	EN	of total CPU at real time
+
+PLUGIN_SQUEEZEDSP_LIVE_MEASURING
+	EN	Measuring...
+
+PLUGIN_SQUEEZEDSP_LIVE_STOPPED
+	EN	Not playing
+
+PLUGIN_SQUEEZEDSP_LIVE_PAUSED
+	EN	Paused
+
+PLUGIN_SQUEEZEDSP_LIVE_SOURCE
+	EN	Source
+
+PLUGIN_SQUEEZEDSP_LIVE_STAGES
+	EN	Stages
+
+PLUGIN_SQUEEZEDSP_LIVE_HEADROOM
+	EN	Headroom
+
+PLUGIN_SQUEEZEDSP_LIVE_BALANCE_LEFT
+	EN	Balance: left %s
+
+PLUGIN_SQUEEZEDSP_LIVE_BALANCE_RIGHT
+	EN	Balance: right %s
+
+PLUGIN_SQUEEZEDSP_LIVE_PEAK_PREAMP
+	EN	Preamp gain
+
+PLUGIN_SQUEEZEDSP_LIVE_PEAK_INTERNAL
+	EN	Internal gain
+
+PLUGIN_SQUEEZEDSP_LIVE_PEAK_RATE
+	EN	Sample rate
+
+PLUGIN_SQUEEZEDSP_LIVE_PEAK_OUTPUT
+	EN	Output
+
+PLUGIN_SQUEEZEDSP_LIVE_PEAK_LEVEL
+	EN	Peak level
+
+PLUGIN_SQUEEZEDSP_LIVE_PEAK_INPUT
+	EN	Input peak
+
+PLUGIN_SQUEEZEDSP_LIVE_BACK
+	EN	Back
+
+PLUGIN_SQUEEZEDSP_LIVE_NO_PLAYER
+	EN	No player is connected.
+
+PLUGIN_SQUEEZEDSP_LIVE_SAVED
+	EN	Saved
+
+PLUGIN_SQUEEZEDSP_LIVE_SAVE_FAILED
+	EN	Not saved: %s
+
+PLUGIN_SQUEEZEDSP_LIVE_OFF
+	EN	Off
+
+PLUGIN_SQUEEZEDSP_LIVE_UP_DSD
+	EN	DSD: %s
 
 
 # formats enabled by this plugin
@@ -294,5 +622,57 @@ AMB
 AAP
 	EN	AACplus
 
-PLUGIN_SQUEEZEDSP_SHORTNAME
-	EN	SqueezeDSP
+# A second line under a string is a line break in the page's help box
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_TARGET_HELP
+	EN	Per family: 44.1 kHz tracks go to the player's top 44.1 kHz-family rate, 48 kHz tracks to its top 48 kHz-family rate.
+		Player max: every track goes to the one highest rate.
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_MAX_HELP
+	EN	DAC max: upsample to the highest PCM rate the player reports.
+		A lower one caps it, for a DAC that struggles at its top rate or a server that can't keep up.
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_FILTER_CD_HELP
+	EN	The upsampling filter for 44.1 and 48 kHz tracks.
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_FILTER_HIRES_HELP
+	EN	The upsampling filter for 88.2 kHz tracks and up.
+
+PLUGIN_SQUEEZEDSP_UPSAMPLE_DSD_RATE_HELP
+	EN	The DSD rate out. Choose the highest your player and DAC take:
+		a rate they can't play won't play.
+
+PLUGIN_SQUEEZEDSP_RG_MODE_HELP
+	EN	Smart: album gain when the album plays in order, otherwise track gain.
+		Track only or Album only: always that one.
+
+PLUGIN_SQUEEZEDSP_DSD_OUT_HELP
+	EN	DSD to PCM: plays as PCM, in the PCM tab's format.
+		DSD to DSD: through the DSP and made into DSD again at its own rate, for a player that plays DSD natively.
+
+PLUGIN_SQUEEZEDSP_DSD_CUTOFF_HELP
+	EN	Removes the noise DSD carries above the audio band.
+		30 kHz is recommended; 24 kHz is safer, 50 kHz keeps more. None leaves the noise in.
+
+PLUGIN_SQUEEZEDSP_DSD_GAIN_HELP
+	EN	DSD plays 6 dB quieter than PCM.
+		+6 dB brings it level with your PCM tracks.
+
+PLUGIN_SQUEEZEDSP_DSD_INTEGRATOR_HELP
+	EN	Only with the DSP rate Native: the shape of the low-pass.
+		Linear rings evenly, Minimum not before a sound, Non-ringing never.
+
+PLUGIN_SQUEEZEDSP_DSD_MOD_HELP
+	EN	How DSD is made.
+		Standard: the classic design. CLANS: less noise in the audio band. Adaptive: the quietest at DSD64.
+
+PLUGIN_SQUEEZEDSP_DSD_DSP_HELP
+	EN	The rate the DSP runs at.
+		DXD keeps the most of the source, 176.4 kHz uses less CPU, Native skips PCM altogether.
+
+# saving over an existing preset
+PLUGIN_SQUEEZEDSP_LIVE_UPDATE_ASK
+	EN	Update the preset %s?
+
+PLUGIN_SQUEEZEDSP_LIVE_UPDATE
+	EN	Update

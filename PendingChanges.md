@@ -147,19 +147,14 @@ function checkFIRFile(sel) {
 }
 ```
 
-**4. `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/index.html`**
+**4. `SqueezeDSP/Page.pm`**: load `sqdsp_fircheck.js` with the other `sqdsp_*.js` scripts, including the `?v=@@V@@` suffix.
 
-- Load `sqdsp_fircheck.js` with the other `sqdsp_*.js` scripts, including the `?v=[% cacheBust %]` suffix.
-- In the `control_FIRWavFile` row, change the dropdown's handler to `onchange="NewFieldValue('FIRWavFile', this, false); checkFIRFile(this)"`.
-- Put `<span id="fir_warning"></span>` in that row's empty `rowSuffix` cell.
+**5. `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/live/sqdsp_live.js`**
 
-**5. `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/js/sqdsp_core.js`**: after `highlightMatchingOption('sel_FIRWavFile', firPath);`, add:
+- Add a note to the `UI.fir` control, after `UI.firSel`, with the id `fir_warning`.
+- Call `checkFIRFile(UI.firSel)` in the `change` handler of `UI.firSel`, and where the redraw sets the select to the saved filter.
 
-```javascript
-checkFIRFile(document.getElementById('sel_FIRWavFile'));
-```
-
-**6. `SqueezeDSP/strings.txt`**: move the two messages here so they can be translated, passing them to the script the way `HighPass_Help` is passed in `index.html`.
+**6. `SqueezeDSP/strings.txt`**: move the two messages here so they can be translated, and add them to `%LABELS` in `Page.pm`, which passes them to the script.
 
 ### How to check it
 
@@ -189,7 +184,7 @@ Also check that:
 
 ## Bring over the remaining changes from Simon Arnold's fork
 
-**Status:** in progress. P0 to P5, E1, E3, G1 and G2 are done. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
+**Status:** in progress. P0 to P7, E1, E3, G1, G2 and N1 are done, and the fork's settings page has replaced ours. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
 
 **Live checks so far:** one Windows player with C-3PO installed. Synced players and the Pi are not tested, including the Pi's CPU use with E1, G1 and G2. On the Pi, check that LMS can write to the plugin folder, as the conf is now replaced and not edited in place.
 
@@ -239,7 +234,7 @@ Found by reading the code while comparing it with the fork; not reproduced in LM
 | [x] | HLS says it can seek but ignores the position: `$START$` is missing from all three rules | `TemplateConfig.pm` | P2 |
 | [x] | AAC stored at 24 kHz or under plays at half speed (reported by the fork) | `TemplateConfig.pm` | P2 |
 | [x] | An empty fixed gain makes the engine drop all ReplayGain settings (reported by the fork) | `sqdsp_peq_ctl.js` | P5 |
-| [ ] | Plugin clean-up never runs: LMS calls `shutdownPlugin`, not `shutdown` | `Plugin.pm` | P7 |
+| [x] | Plugin clean-up never runs: LMS calls `shutdownPlugin`, not `shutdown` | `Plugin.pm` | P7 |
 | [x] | With ReplayGain on and a filter loaded, the level rises with the sample rate | `foxConvolverPartition.go` | E1 |
 | [x] | `--trackURL=` is lower-cased; harmless today, but it would stop gapless matching | `LyrionDSPSettings.go` | G1 |
 | [x] | The end of the filter's decay is cut off when no track follows | `LyrionDSPProcessAudio.go` | G1 |
@@ -282,10 +277,11 @@ Measured by hand on 2027-01-01. Compare engine changes (E1, F1, F2, G1, G2, U1, 
 | G1 | Gapless note, filter tails played out | P0 |
 | G2 | Each track keeps its own gain at a join | G1 |
 | N1 | Show the applied ReplayGain in Now Playing | G1 |
+| S1 | The fork's settings page in place of ours | P5, P6, P7 |
 | U1 | Upsampling option | P3, G1 |
 | X1 | 24-bit WAV output with exact length | P8, G2 |
 
-The FIR boost warning above is independent. Do it after P5, as both edit `index.html`.
+The FIR boost warning above is independent.
 
 ### Plugin slices
 
@@ -386,40 +382,31 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
 - **Change:** an empty or invalid entry returns to the last value. ReplayGain and FIR Strength are saved as numbers; an empty fixed gain saved as text makes the engine drop all ReplayGain settings.
 - **Verify:** try blank, `-`, letters and out-of-range values in each box, then check the saved player JSON. Balance still reaches +/-40.
 
-#### [ ] P6. REW and AutoEQ import
+#### [x] P6. REW and AutoEQ import
 
-- **Files:** `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/js/sqdsp_peq_lib.js`, `sqdsp_file.js`, `sqdsp_peq_ctl.js` and `sqdsp_autoeq.js` in the same folder
-- **Diff:**
-  ```powershell
-  git diff b2e2c47^ b2e2c47 -- SqueezeDSP/HTML/EN/plugins/SqueezeDSP/js/sqdsp_peq_lib.js SqueezeDSP/HTML/EN/plugins/SqueezeDSP/js/sqdsp_file.js SqueezeDSP/HTML/EN/plugins/SqueezeDSP/js/sqdsp_peq_ctl.js SqueezeDSP/HTML/EN/plugins/SqueezeDSP/js/sqdsp_autoeq.js
-  ```
-- **Depends on:** P0 (shelves already keep their Q there)
-- **Change:** `parseEQText` reads files by keyword, not position, and an import leaves FIR, loudness and the other settings alone. Q and Slope convert exactly. `fetchBest` downloads headphone files directly, avoiding GitHub's limit of 60 API calls an hour. Keep the existing AutoEQ panel and call `fetchBest` from it.
-- **Verify:** import a REW file, an AutoEQ `ParametricEQ.txt` and an Equalizer APO file. Switch a band from peak to shelf and back; the graph keeps its shape. Pick a headphone with browser dev tools open; no call goes to `api.github.com`.
+- **Files:** `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/js/sqdsp_peq_lib.js` and `sqdsp_autoeq.js`; the import itself is in `live/sqdsp_live.js`
+- **Status:** done with S1 on 2027-01-01. Tested in Edge against a test LMS.
+- **Change:** `parseEQText` reads files by keyword, not position, and an import leaves FIR, loudness and the other settings alone. `fetchBest` downloads headphone files directly, avoiding GitHub's limit of 60 API calls an hour. Q and Slope convert exactly, within the page's Slope limit of 1.2: a steeper shelf is held there.
+- **Differs from our old page:** an import sets Preamp to 0 and does not use the file's Preamp line. The engine already lowers the level by the bands' largest boost.
+- **Checked:** one file mixing REW, AutoEQ and Equalizer APO lines, with OFF and `None` filters, a bandwidth in octaves, and a shelf without a Q. An HD 650 search, download and load, with no call to `api.github.com`.
 
-#### [ ] P7. Small plugin fixes
+#### [x] P7. Small plugin fixes
 
-- **Files:** `SqueezeDSP/Plugin.pm`, `SqueezeDSP/Binary.pm`, `SqueezeDSP/Utils.pm`, `SqueezeDSP/UI_Functions.pm`
-- **Diff:**
-  ```powershell
-  git diff b2e2c47^ b2e2c47 -- SqueezeDSP/Binary.pm SqueezeDSP/Plugin.pm SqueezeDSP/UI_Functions.pm
-  git diff 139171a^ 139171a -- SqueezeDSP/Utils.pm
-  git diff 883948d^ 883948d -- SqueezeDSP/UI_Functions.pm
-  git diff 0aa01d2 9c9ab1d -- SqueezeDSP/Plugin.pm
-  ```
-- **Depends on:** P0
-- **Change:** in the order of the diffs:
-  - A debug log switch (`setDebug`, `squeezedsp.debuglog`). The button in `index.html` has to be written here.
+- **Files:** `SqueezeDSP/Plugin.pm`, `SqueezeDSP/Binary.pm`, `SqueezeDSP/Gapless.pm`, `SqueezeDSP/Utils.pm`, `SqueezeDSP/UI_Functions.pm`
+- **Status:** done on 2027-01-01, tested in a test LMS.
+- **Change:**
+  - A debug log switch (`setDebug`, `squeezedsp.debuglog`), on the page's Debug tab.
   - `debugOnce`, so a missing file is logged once.
   - A deleted preset no longer stays selected.
-  - From the last diff, only `postinitPlugin` (an entry in Material's player menu) and `shutdownPlugin`. LMS never calls today's `shutdown`; the new one must unsubscribe the two client events.
-- **Verify:** switch debug on and off and check `SqueezeDSP_config.json`. Open the page from Material's player menu. Delete the active preset and reload the page.
+  - `postinitPlugin` adds an entry to Material's player menu. `shutdownPlugin` unsubscribes the client, sync and gapless events.
+  - Ours: `logsummaryQuery` reads only the last 1 MB of the log, as the page asks for it every 15 seconds.
+- **Checked:** the switch changes `SqueezeDSP_config.json` both ways; deleting the active preset clears it; Material 6.6.0 lists the entry; the server stops without errors. Not clicked in Material itself.
 
 #### [ ] P8. Environment section, output format per player
 
 Our own addition, not from the fork, so there is no diff.
 
-- **Files:** `SqueezeDSP/Configuration.pm`, `SqueezeDSP/UI_Functions.pm`, `SqueezeDSP/Utils.pm`, `SqueezeDSP/strings.txt`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/index.html`, and `sqdsp_data.js`, `sqdsp_core.js`, `sqdsp_init.js` and `sqdsp_peq_ctl.js` in its `js` folder
+- **Files:** `SqueezeDSP/Configuration.pm`, `SqueezeDSP/UI_Functions.pm`, `SqueezeDSP/Utils.pm`, `SqueezeDSP/strings.txt`, `SqueezeDSP/Page.pm` and `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/live/sqdsp_live.js`
 - **Depends on:** P3 (`clientState` picks the rules from the format, and `$client->formats()` is the player's real list)
 - **Data:** a new top-level section in the player's `.settings.json`, beside `Client`. `Client` is how it sounds; `Environment` is what the player is. More fields will follow, so the code must accept missing and unknown ones.
   ```json
@@ -433,13 +420,12 @@ Our own addition, not from the fork, so there is no diff.
   - `OutputFormat` is `auto` (today's choice), `FLAC`, `WAV16` or `MP3`. `clientState` uses it, so a change rewrites the rules. Fall back to `auto` if the player cannot take the format.
   - Keep `Environment` out of presets. `savePreset` and `readPresetSettings` copy the whole file, so a preset would carry one player's format to another: remove it on save, and restore the player's own on load.
   - In `saveallCommand`, keep the server's `Capabilities`, as the open page may hold old ones.
-- **Change, page:**
-  - Add `InitialiseEnvironment()` and include it in the defaults in `SqueezeDSPFetchCurrentSettings`. It is then saved with everything else. Reset only replaces `Client`, so it leaves `Environment` alone.
-  - `NewFieldValue` only writes to `Client`; give it a way to write to `Environment`.
-  - Add a section with the same switch as the others, and `toggle_environment` to `initSectionToggles`. To start hidden, leave the switch unchecked and set `display:none` on its body, as that function only acts on a remembered choice.
-  - Show the format as a dropdown of what the player supports, and the capabilities as read-only text.
+- **Change, page** (`live/sqdsp_live.js`)**:**
+  - The `pcm` tab already holds the fork's output format controls, saved in `Client`. Take it out of `HIDDEN_TABS`, read and write `Environment.OutputFormat` instead, and offer only what the player supports.
+  - Show the capabilities as read-only text.
+  - Reset only replaces `Client`, so check that it leaves `Environment` alone.
 - **Engine:** no change. It reads only `Client`, and the rule passes `--formatout`.
-- **Verify:** the section is hidden on first visit and its switch is remembered. Change the format while playing and check `--formatout` in the log. Save a preset on one player and load it on another: the second keeps its own format. Press Reset: the format stays. Open a player whose file has no `Environment`.
+- **Verify:** change the format while playing and check `--formatout` in the log. Save a preset on one player and load it on another: the second keeps its own format. Press Reset: the format stays. Open a player whose file has no `Environment`.
 
 ### Engine slices
 
@@ -534,23 +520,29 @@ Our own addition, not from the fork, so there is no diff.
 - **Cost:** one pass over the saved state at the start, only when the gain differs.
 - **Verify:** `go test -run JoinGain ./foxConvolverPartition/` and `go test -run Join ./LyrionDSPProcessAudio/`. Play a playlist with very different track gains and a long FIR, and one mixing 44.1 and 96 kHz.
 
-#### [ ] N1. Show the applied ReplayGain in Now Playing
+#### [x] N1. Show the applied ReplayGain in Now Playing
 
 - **Files:** `SqueezeDSP/Utils.pm`
-- **Diff:**
-  ```powershell
-  git diff 9a81dcc^ 9a81dcc -- SqueezeDSP/Utils.pm
-  git diff d270af4^ d270af4 -- SqueezeDSP/Utils.pm
-  ```
-- **Depends on:** G1 (the shared hook)
-- **Change:** LMS shows no gain when its own ReplayGain is off. `_pickGain` and `_showGain` show what the engine applies. Match `_pickGain` to the local Go `pickReplayGain`, which uses the fixed gain for an album without an album gain.
-- **Verify:** Now Playing matches `Resolved ReplayGain` in the log for track, album, smart and Spotify.
+- **Status:** done on 2027-01-01.
+- **Change:** LMS shows no gain when its own ReplayGain is off. `_showGain` stores what the engine applies, after LMS has sent its own gain to the player, so the player never gets ours as well. `_pickGain` must stay the same as the Go `pickReplayGain`, which uses the fixed gain for an album without an album gain.
+- **Limit:** LMS's `status` query reports the track's own tag where there is one, so a player screen or app that uses it can show the tag and not the peak-limited gain.
+- **Checked:** the 31 cases of the engine's `replayGain_test.go`. In a test LMS, the stored gain equals the level change in the engine's log for track, smart and fixed gains, and with ReplayGain off none is stored. Album order and Spotify are covered by the cases only.
+
+### Settings page
+
+#### [x] S1. The fork's settings page in place of ours
+
+- **Files:** `SqueezeDSP/Page.pm`, `SqueezeDSP/Status.pm` (ours, smaller than the fork's), `SqueezeDSP/strings.txt`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/live/` and the `sqdsp_*.js` files in `js/`. The old `index.html`, `restart.html`, `css/sqdsp_all.css`, their scripts and the unused `Settings.pm` are removed.
+- **Status:** done on 2027-01-01. Tested in Edge, wide and phone-sized, against a test LMS with two stand-in players. Not tested: Firefox, Safari, real phones, inside Material, Linux.
+- **Hidden until the engine supports them:** the Upsampling, output format and DSD tabs (`HIDDEN_TABS` in `sqdsp_live.js`), and the Processing speed and Exact length rows. Show each again with its slice: U1, P8 and X1, or the parked items.
+- **Kept ours:** Balance reaches +/-40 (the fork stops at 12), the number checks from P5, the plugin name, the wiki and Ko-fi links. Left out: the filter guide (`filters.html`), and the fork's raw log and benchmark pages.
+- **Signal path:** `Status.pm` reads the source, output and resampling from the command LMS builds at stream start. It has no real output rate for LMS 9.2's Now Playing; that is still parked.
 
 ### Larger features
 
 #### [ ] U1. Upsampling option
 
-- **Files:** `SqueezeDSP/Upsample.pm` (new), `SqueezeDSP/Configuration.pm`, `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/UI_Functions.pm`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/index.html`, `foxLyrionDSP/LyrionDSPSettings/LyrionDSPSettings.go`, `foxLyrionDSP/LyrionDSPProcessAudio/resample.go`
+- **Files:** `SqueezeDSP/Upsample.pm` (new), `SqueezeDSP/Configuration.pm`, `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/UI_Functions.pm`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/live/sqdsp_live.js` (the hidden `src` tab), `foxLyrionDSP/LyrionDSPSettings/LyrionDSPSettings.go`, `foxLyrionDSP/LyrionDSPProcessAudio/resample.go`
 - **Diff:** read `upsampleSpec` and `_upsample`; skip DSD.
   ```powershell
   git diff 1487b51 9c9ab1d -- SqueezeDSP/Upsample.pm
@@ -564,7 +556,7 @@ Our own addition, not from the fork, so there is no diff.
 
 #### [ ] X1. 24-bit WAV output with exact length
 
-- **Files:** `SqueezeDSP/WavLength.pm` (new), `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/Configuration.pm`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/index.html`, `foxLyrionDSP/LyrionDSPProcessAudio/length.go`, `flacseek.go` and `tail.go` (new), `foxLyrionDSP/LyrionDSPProcessAudio/LyrionDSPProcessAudio.go`, `foxLyrionDSP/LyrionDSPSettings/LyrionDSPSettings.go`
+- **Files:** `SqueezeDSP/WavLength.pm` (new), `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/Configuration.pm`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/live/sqdsp_live.js` (the hidden `pcm` tab and Exact length row), `foxLyrionDSP/LyrionDSPProcessAudio/length.go`, `flacseek.go` and `tail.go` (new), `foxLyrionDSP/LyrionDSPProcessAudio/LyrionDSPProcessAudio.go`, `foxLyrionDSP/LyrionDSPSettings/LyrionDSPSettings.go`
 - **Diff:**
   ```powershell
   git diff 1487b51 0aa01d2 -- SqueezeDSP/TemplateConfig.pm
@@ -584,7 +576,7 @@ Each is big enough to need its own plan. None blocks the slices above.
 | MP3 at LMS's Bitrate Limiting | `Configuration.pm`, `Plugin.pm` | `git diff 0aa01d2 10ef466 -- SqueezeDSP/Configuration.pm SqueezeDSP/Plugin.pm` | P3 |
 | DSD decoding in the engine | `gipsyDSDReader/`, `foxAudioDecoder.go` | `git diff 1487b51 9c9ab1d -- engine/foxAudioLib/foxAudioDecoder/gipsyDSDReader` | P3, G2 |
 | DSD output, PEQ at DSD rates | `gipsyDSDEncoder/`, `foxAudioEncoder.go`, `foxPEQ.go` | `git diff 1487b51 9c9ab1d -- engine/foxAudioLib/foxAudioEncoder/gipsyDSDEncoder` | DSD decoding, U1, X1 |
-| Processing speed and signal path | `gipsySpeed/`, `Status.pm` | `git diff 1487b51 9c9ab1d -- engine/foxAudioLib/gipsySpeed SqueezeDSP/Status.pm` | G1 |
-| Real output rate in LMS 9.2's Now Playing | `NowPlaying.pm`, `Status.pm` | `git diff 1487b51 9c9ab1d -- SqueezeDSP/NowPlaying.pm` | Signal path |
-| New settings page, filter guide | `Page.pm`, `live/`, `filters.html` | `git diff 1487b51 9c9ab1d -- SqueezeDSP/Page.pm SqueezeDSP/HTML/EN/plugins/SqueezeDSP/live SqueezeDSP/HTML/EN/plugins/SqueezeDSP/filters.html` | Signal path, U1 |
+| Processing speed | `gipsySpeed/`, `Status.pm` | `git diff 1487b51 9c9ab1d -- engine/foxAudioLib/gipsySpeed SqueezeDSP/Status.pm` | G1 |
+| Real output rate in LMS 9.2's Now Playing | `NowPlaying.pm`, `Status.pm` | `git diff 1487b51 9c9ab1d -- SqueezeDSP/NowPlaying.pm` | S1 |
+| Filter guide for the settings page | `filters.html` | `git show 9c9ab1d:SqueezeDSP/HTML/EN/plugins/SqueezeDSP/filters.html` | U1 |
 | Remove unused packages | see "Removed" in FORK-CHANGES.md | none: delete by hand, last | all |

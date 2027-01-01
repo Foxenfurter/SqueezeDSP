@@ -36,22 +36,6 @@ class FoxPEQ {
         }
     }
 
-    // IIR Filter implementation
-    static IIRFilter(input, b, a, output) {
-        const N = input.length;
-        const M = b.length;
-        const y = new Array(N).fill(0);
-        const w = new Array(M).fill(0);
-
-        for (let n = 0; n < N; n++) {
-            y[n] = b[0] * input[n] + w[0];
-            for (let i = 1; i < M; i++) {
-                w[i - 1] = b[i] * input[n] + w[i] - a[i] * y[n];
-            }
-            output[n] = y[n];
-        }
-    }
-
     // Add coefficients to the filter
     addCoefficients(coeff) {
         this.FilterCoefficients.push(coeff);
@@ -436,21 +420,98 @@ function generateLoudnessCoefficients(listeningLevel, sampleRate = 48000) {
 
 
 // Lightweight graph management
-let currentFilterIndex = null; // null means no single filter selected
 
 
 
-// Set current filter and update graph
-function setCurrentFilter(filterIndex) {
-    // If clicking the same filter again, deselect it
-    if (currentFilterIndex === filterIndex) {
-        currentFilterIndex = null;
-    } else {
-        currentFilterIndex = filterIndex;
-    }
-    updatePEQGraph();
+
+/*---------------------------------------------------
+  Ours: reading a REW / AutoEQ / Equalizer APO filter file, a new band's values, and a shelf's Q and Slope
+-----------------------------------------------------*/
+
+// The band Add gives each type: its frequency, gain and Q or Slope
+const PEQ_BAND_DEFAULTS = {
+    peak:      { Frequency: 1000,  Gain: 0, Slope: 1.41, SlopeType: 'Q' },
+    lowshelf:  { Frequency: 300,   Gain: 3, Slope: 0.3,  SlopeType: 'slope' },
+    highshelf: { Frequency: 8000,  Gain: 3, Slope: 0.3,  SlopeType: 'slope' },
+    lowpass:   { Frequency: 20000, Gain: 0, Slope: 0.73, SlopeType: 'Q' },
+    highpass:  { Frequency: 20,    Gain: 0, Slope: 0.79, SlopeType: 'Q' }
+};
+
+// Add makes a peak and the band's own type buttons change it. A band still holding its type's Add values takes the new
+// type's, so Add then Low Shelf gives a proper shelf; a band with any value changed keeps its values (Q and Slope are
+// converted by the page). Call it before the band's FilterType changes; true if it took them.
+function peqTakeDefaults(f, newType) {
+    const was = PEQ_BAND_DEFAULTS[String(f.FilterType || 'peak').toLowerCase()], now = PEQ_BAND_DEFAULTS[newType];
+    if (!was || !now) return false;
+    if (Number(f.Frequency) !== was.Frequency || Number(f.Gain) !== was.Gain || Number(f.Slope) !== was.Slope
+        || f.SlopeType !== was.SlopeType) return false;
+    f.Frequency = now.Frequency; f.Gain = now.Gain; f.Slope = now.Slope; f.SlopeType = now.SlopeType;
+    return true;
 }
 
+// A shelf's Q as its slope S at a gain (dB), and back, as the engine's shelf (the RBJ cookbook) takes either:
+// alpha = sin(w)/(2Q) = sin(w)/2 * sqrt((A + 1/A)(1/S - 1) + 2), A = 10^(gain/40). Exact, so a band switched between
+// peak and shelf keeps its shape; held to the page's ranges (Q 0.1-20, Slope 0.05-1.2).
+function peqShelfQToSlope(Q, gainDb) {
+    const A = Math.pow(10, Math.abs(Number(gainDb) || 0) / 40);
+    const q = Math.max(0.1, Math.min(20, Number(Q) || 0.707));
+    const inv = 1 + (1 / (q * q) - 2) / (A + 1 / A);
+    const s = inv > 0 ? 1 / inv : 1.2;
+    return Math.round(Math.max(0.05, Math.min(1.2, s)) * 100) / 100;
+}
+function peqShelfSlopeToQ(S, gainDb) {
+    const A = Math.pow(10, Math.abs(Number(gainDb) || 0) / 40);
+    const s = Math.max(0.05, Math.min(1.2, Number(S) || 1));
+    const x = (A + 1 / A) * (1 / s - 1) + 2;
+    const q = x > 0 ? 1 / Math.sqrt(x) : 20;
+    return Math.round(Math.max(0.1, Math.min(20, q)) * 100) / 100;
+}
+
+// A filter file's text as { preamp, filters }: lines like "Preamp: -6.3 dB" and "Filter 1: ON PK Fc 105 Hz Gain 6.5 dB
+// Q 0.70" (REW, AutoEQ's ParametricEQ.txt; Equalizer APO's "Filter:" with no number), read by their words, not by
+// position. A shelf keeps the file's Q (the engine and the graph take Q on a shelf). A bandwidth in octaves (BW Oct)
+// becomes its Q. A filter that is OFF, of a type the engine has no filter for, or with no frequency is left out; one
+// with no Q or gain takes what Add gives its type. preamp: null when the file has none.
+function parseEQText(text) {
+    const TYPES = { PK: 'peak', PEQ: 'peak', LS: 'lowshelf', LSC: 'lowshelf', LSQ: 'lowshelf', HS: 'highshelf', HSC: 'highshelf',
+                    HSQ: 'highshelf', LP: 'lowpass', LPQ: 'lowpass', HP: 'highpass', HPQ: 'highpass' };
+    const out = { preamp: null, filters: [] };
+    String(text == null ? '' : text).split(/\r?\n/).forEach(function (line) {
+        const t = line.trim().split(/\s+/);
+        if (/^preamp:?$/i.test(t[0] || '')) {
+            const v = parseFloat(t[1]);
+            if (isFinite(v)) out.preamp = Math.round(v * 100) / 100;
+            return;
+        }
+        if (!/^filter/i.test(t[0] || '')) return;
+        let i = 1;
+        while (i < t.length && /^\d*:?$/.test(t[i])) i++;   // the number and its colon, either or neither
+        if (!/^on$/i.test(t[i] || '')) return;
+        const type = TYPES[(t[i + 1] || '').toUpperCase()];
+        if (!type) return;
+        const word = function (re) {
+            for (let k = i + 2; k < t.length - 1; k++) { if (re.test(t[k])) { const v = parseFloat(t[k + 1]); return isFinite(v) ? v : null; } }
+            return null;
+        };
+        let bwIdx = -1;
+        for (let k = i + 2; k < t.length; k++) { if (/^bw$/i.test(t[k])) { bwIdx = k; break; } }
+        const fc = word(/^fc$/i);
+        if (fc === null || fc <= 0) return;
+        const def = PEQ_BAND_DEFAULTS[type];
+        let q = word(/^q$/i);
+        if (q === null && bwIdx >= 0) {
+            const bw = parseFloat(/^oct/i.test(t[bwIdx + 1] || '') ? t[bwIdx + 2] : t[bwIdx + 1]);
+            if (isFinite(bw) && bw > 0) q = 1 / (2 * Math.sinh(Math.LN2 / 2 * bw));
+        }
+        const gain = word(/^gain$/i);
+        const f = { FilterType: type, Frequency: Math.round(fc), Gain: gain === null ? def.Gain : Math.round(gain * 100) / 100 };
+        if (q === null || q <= 0) { f.Slope = def.Slope; f.SlopeType = def.SlopeType; }
+        else { f.Slope = Math.round(q * 100) / 100; f.SlopeType = 'Q'; }
+        if (type === 'lowpass' || type === 'highpass') f.Gain = 0;
+        out.filters.push(f);
+    });
+    return out;
+}
 
 
 // Usage examples:
@@ -463,11 +524,7 @@ console.log("All coefficients:", allFiltersResult.coefficients);
 const singleFilterResult = SqueezeDSPHelper.generateFromFilterIndex(SqueezeDSPData, 0, 48000);
 console.log("Single filter coefficients:", singleFilterResult.coefficients);
 
-// Example 3: Generate combined impulse response
-const combinedImpulse = SqueezeDSPHelper.generateCombinedImpulse(SqueezeDSPData, 48000);
-console.log("Combined impulse length:", combinedImpulse.length);
-
-// Example 4: Direct usage for custom filters
+// Example 3: Direct usage for custom filters
 const peq = new FoxPEQ(48000);
 peq.calcBiquadFilter("lowpass", 1000, -12, 0.7, "Q");
 peq.calcBiquadFilter("peak", 2000, 6, 2.0, "Q");
