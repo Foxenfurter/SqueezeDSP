@@ -372,7 +372,7 @@ body { padding-top: 12px; }
 /* every button one size, Small: 106 x 34px (three across a phone's row), on every screen. Every two-choice row's words
    fit its 92px inside */
 :root { --sqdsp-btn-s: 106px; --sqdsp-btn-h: 34px; }
-#topacts button, .clipcard .btn.small {
+#topacts button {
   width: var(--sqdsp-btn-s); height: var(--sqdsp-btn-h); min-width: 0; padding: 0 8px; margin: 0;
   display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; font-size: 0.92em; }
 .top { align-items: center; min-height: 34px; }
@@ -433,7 +433,7 @@ body { padding-top: 12px; }
 @media (min-width: 601px) { .band .ctl { padding-top: 4px !important; padding-bottom: 4px !important; } }
 /* wider than a phone: the graph 1px over its row, and the first band straight under the PEQ Bands row */
 @media (min-width: 601px) { .tabpane .graph { margin-bottom: 1px !important; } .tabpane .bands { margin-top: 0 !important; } }
-@media (min-width: 601px) { .card.clipcard .row { align-items: center !important; } .card.clipcard .row > * { align-self: center !important; } }   /* (Clipping's label, verdict and Clear on the card's middle line) */
+@media (min-width: 601px) { .card.clipcard .row { align-items: center !important; } .card.clipcard .row > * { align-self: center !important; } }   /* (Clipping's label and verdict on the card's middle line) */
 
 /* ================================================================================================================
    LANDSCAPE / DESKTOP: on a landscape screen of at least 900 x 500 the page fills its window: the sections down the
@@ -572,16 +572,14 @@ body { padding-top: 12px; }
 
 /* the bands' list scrolls in its own box under the graph: its scrollbar always shown when it scrolls */
 html:root .peq > .bands { scrollbar-gutter: stable; }
-/* Clear straight after the clipping verdict and its dots, next to what it clears */
+/* the clipping verdict and its dots straight after the label */
 @media (orientation: landscape) and (min-width: 900px) and (min-height: 500px) {
   html:root .clipcard .row { justify-content: flex-start; }
   html:root .clipcard .row > .v { flex: 0 1 auto; }
-  html:root .clipcard .row .btn.small { margin-left: 16px; }
 }
-/* 1240-1399px: the switches 14px apart, so the strip has room for all 8 dots with Clear beside them */
+/* 1240-1399px: the switches 14px apart, so the strip has room for all 8 dots */
 @media (orientation: landscape) and (min-width: 1240px) and (max-width: 1399px) and (min-height: 500px) {
   html:root .swrow { column-gap: 14px !important; }
-  html:root .clipcard .row .btn.small { margin-left: 12px; }
 }
 /* landscape: the chosen section in a grey card, the native-format banner lined up with it, and the sections' list a
    grey card of the same height; the strip along the top spans both, DSP Engine at its left */
@@ -599,15 +597,14 @@ html:root .peq > .bands { scrollbar-gutter: stable; }
   html:root .support { border-radius: 0 0 8px 8px; }
 }
 
-/* DSP Engine in its own grey card, rounded, with a gap to the card under it; on a phone Clear on Clipping's row */
+/* DSP Engine in its own grey card, rounded, with a gap to the card under it */
 .swrow > .ctl > .k { white-space: nowrap; margin: 0; padding: 0; }
 .swrow > .ctl { gap: 12px !important; }
 .card.dspbar .swrow { justify-content: space-between; }   /* (DSP Engine alone in the row) */
-/* a phone: Clipping's label and Clear on one line, the verdict and the dots under them */
+/* a phone: Clipping's label, the verdict and the dots under it */
 @media (max-width: 600px) {
   .clipcard .row { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 8px; }
   .clipcard .row > .k { grid-column: 1; grid-row: 1; }
-  .clipcard .row > .btn { grid-column: 2; grid-row: 1; }
   .clipcard .row > .v { grid-column: 1 / -1; grid-row: 2; margin: 0; }
 }
 /* landscape: the strip's DSP Engine and Clipping each a grey card, 16px from the window's top and 16px over the cards
@@ -646,9 +643,8 @@ html:root .peq > .bands { scrollbar-gutter: stable; }
   html:root .clipcard .clip > span:nth-child(2) { flex: 0 0 auto; white-space: nowrap; font-size: inherit; }
 }
 
-/* landscape: Clear at the end of Clipping's card */
+/* landscape: the verdict at its own width */
 @media (orientation: landscape) and (min-width: 900px) and (min-height: 500px) {
-  html:root .clipcard .row .btn.small { margin-left: auto; }
   html:root .clipcard .row > .v { flex: 0 1 auto; }
 }
 

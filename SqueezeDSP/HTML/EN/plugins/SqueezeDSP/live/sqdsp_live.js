@@ -661,10 +661,6 @@
             UI.rows[key] = { row: row, v: v };
         }
         pathRow(clRows, 'clip', L.clipping || 'Clipping');
-        // Clipping's Clear: clears the engine's log, for every player
-        UI.clearLog = UI.rows.clip.row.appendChild(make('button', 'btn small', L.clearLog || 'Clear'));
-        UI.clearLog.type = 'button';
-        UI.clearLog.addEventListener('click', clearLog);
         app.appendChild(cl);
         // portrait: Clipping first, DSP Engine under it; the landscape layout places each by its grid area
         app.insertBefore(cl, UI.swRow.parentNode);
@@ -973,6 +969,11 @@
         UI.debug = control(dbg, 'debuglog', L.debugLog || 'Debug', L.debugLogHelp);
         UI.debugSw = UI.debug.c.appendChild(switchButton(setDebug));
         UI.debug.row.classList.add('sw-row');
+        // empties the engine's log, for every player; Clipping reads its peaks from it, so they start again
+        UI.log = control(dbg, 'clearlog', L.logFile || 'Log file', L.clearLogHelp);
+        UI.clearLog = UI.log.c.appendChild(make('button', 'btn', L.clearLog || 'Clear log'));
+        UI.clearLog.type = 'button';
+        UI.clearLog.addEventListener('click', clearLog);
         UI.exact = control(dbg, 'exact', L.exact || 'Exact length', L.exactHelp);
         UI.exactSw = UI.exact.c.appendChild(switchButton(function (on) { change('ExactLength', on ? 1 : 0); }));
         UI.exact.row.classList.add('sw-row', 'hide');   // hidden: this engine doesn't state a stream's length
@@ -1531,8 +1532,10 @@
     // Clear: empties the engine's log (every player's), then reads the peaks again
     function clearLog() {
         var pid = PID;
+        UI.log.note.textContent = '';
         rpc(pid, ['squeezedsp.clearlog']).then(function (r) {
             if (r && r._success !== undefined && num(r._success, 0) !== 1) { throw new Error(r._message || 'not cleared'); }
+            UI.log.note.textContent = L.logCleared || 'Log cleared';
             if (pid !== PID) { return; }
             PEAKS = [];
             NEED.logs = true;

@@ -247,7 +247,16 @@ PLUGIN_SQUEEZEDSP_LIVE_RESET
 	EN	Reset
 
 PLUGIN_SQUEEZEDSP_LIVE_CLEAR_LOG
-	EN	Clear
+	EN	Clear log
+
+PLUGIN_SQUEEZEDSP_LIVE_CLEAR_LOG_HELP
+	EN	Empties squeezedsp.log, for every player. The Clipping readings come from it, so they start again.
+
+PLUGIN_SQUEEZEDSP_LIVE_LOG_FILE
+	EN	Log file
+
+PLUGIN_SQUEEZEDSP_LIVE_LOG_CLEARED
+	EN	Log cleared
 
 PLUGIN_SQUEEZEDSP_LIVE_ADD
 	EN	Add
