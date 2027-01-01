@@ -225,7 +225,7 @@ Decided against: the fork's larger convolver partitions at 176.4 kHz and up, and
 
 ### Known bugs in the current code
 
-Found by reading the code while comparing it with the fork; not reproduced in LMS. The last two rows were reproduced by running the code. Tick each one when its slice is verified.
+Found by reading the code while comparing it with the fork; not reproduced in LMS. The last three rows were reproduced by running the code. Tick each one when its slice is verified.
 
 | Done | Bug | Where | Fixed in |
 |---|---|---|---|
@@ -240,6 +240,7 @@ Found by reading the code while comparing it with the fork; not reproduced in LM
 | [ ] | `--trackURL=` is lower-cased; harmless today, but it would stop gapless matching | `LyrionDSPSettings.go` | G1 |
 | [ ] | The end of the filter's decay is cut off when no track follows | `LyrionDSPProcessAudio.go` | G1 |
 | [ ] | At a gapless join, the last track's decay plays at the next track's gain | `LyrionDSPProcessAudio.go` | G2 |
+| [ ] | 32-bit whole-number audio is read as floating point and plays as loud noise: raw input, 32-bit FLAC (decoded to raw) and WAV files with an extensible header. 64-bit float WAV with that header is silent | `foxAudioDecoder.go`, `foxWavReader.go` | E3 |
 | [ ] | A command-line option the engine cannot read crashes it, and its help text goes to stdout, where it plays as a burst of noise. `main` uses the log before checking the start-up error, and `displayUsage` should write to stderr. Seen with `--replaygain=rubbish`; the plugin never sends a bad value | `foxLyrionDSP.go`, `LyrionDSPSettings.go` | no slice yet |
 | [ ] | `foxAudioDecoder` and `foxWavReader` tests do not compile; `TestPEQConvolveVsImpulse` panics | foxAudioLib | no slice yet |
 
@@ -271,6 +272,7 @@ Measured by hand on 2027-01-01. Compare engine changes (E1, F1, F2, G1, G2, U1, 
 | P7 | Small plugin fixes | P0 |
 | P8 | Environment section, output format per player (ours) | P3 |
 | E1 | ReplayGain level measured over the audio band | P0 |
+| E3 | Read 32-bit whole-number audio, drop sox from the SpotOn rules (ours) | P0, P2 |
 | F1 | Built-in FLAC encoder, replacing sox (ours) | P0 |
 | F2 | Built-in MP3 encoder, replacing LAME (ours) | F1 |
 | G1 | Gapless note, filter tails played out | P0 |
@@ -430,6 +432,20 @@ Our own addition, not from the fork, so there is no diff.
 - **Change:** `RMSGainInBand` measures 20 Hz to 20 kHz. Today the filter's average includes everything up to Nyquist, so with ReplayGain on, the level rises with the sample rate. Raise `savedFilterVersion`.
 - **Cost:** one extra FFT per channel, only when a filter is built. Nothing per block.
 - **Verify:** `go test -run RMSGain ./foxConvolverPartition/`. Play one track at 96 and 192 kHz with the same FIR and ReplayGain on: `convolverRMSGain` in the log matches.
+
+#### [ ] E3. Read 32-bit whole-number audio, drop sox from the SpotOn rules
+
+Our own addition, not from the fork, so there is no diff.
+
+- **Files:** `foxAudioLib/foxAudioDecoder/foxAudioDecoder.go`, `foxAudioLib/foxAudioDecoder/foxWavReader/foxWavReader.go`, `foxAudioLib/foxAudioDecoder/formatTest/format_test.go` (new), `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/Bin/publish*/`
+- **Depends on:** P0; P2 (same rules file)
+- **Status:** the engine change and its test are in foxAudioLib `5cf736f`. Still to do: ship the six programs built from it, then the rules.
+- **Change, engine:** two small faults sent 32-bit whole numbers down the floating-point path in `convert32Bit`, which already handles both.
+  - Raw input: the `"PCM"` case in `Initialise` never sets the format. Add `myDecoder.WavDecoder.AudioFormat = foxWavReader.PCM`.
+  - WAV with an extensible header: the format ID never matches, as its first bytes are stored in the opposite order to the constants (and `waveFormatExPCM` is the wrong ID). Right after `w.formatEx` is set from `guidBytes`, add `w.audioFormat = mapUint16ToWaveFormat(binary.LittleEndian.Uint16(guidBytes))`. Correcting the constant alone does not fix it.
+- **Change, rules:** once the new engine is in `Bin`, remove the sox step from the five SpotOn rules (`soc` to mp3, wav and flc, `smp` to mp3, `sof` to flc) and pass `--bitsin=$SAMPLESIZE$`, as the Spotty rules do. Raise the config revision. Never ship these rules with an older engine: 32-bit SpotOn audio would play as loud noise.
+- **Cost:** nothing per block in the engine. Saves one sox process per SpotOn track; not measured.
+- **Verify:** `go test ./foxAudioDecoder/formatTest/` in foxAudioLib (four of its 12 cases fail without the fix). Play a 32-bit FLAC, which has not been tried, and a 32-bit WAV. After the rule change, play SpotOn with its 32-bit (Soloist) and 16-bit (librespot) backends. Start at low volume.
 
 #### [ ] F1. Built-in FLAC encoder, replacing sox
 
