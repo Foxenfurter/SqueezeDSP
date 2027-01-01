@@ -231,7 +231,11 @@ sub _getTrackGainDataFromTrack {
 
     my %data = (url => $url);
 
-	if ($track->remote) {
+    # A local file played from the Music Folder menu. LMS calls it remote and knows no album for it
+    if ($url =~ /^tmp:/) {
+        _getFileGainData(\%data, $url);
+
+	} elsif ($track->remote) {
 		my $handler = Slim::Player::ProtocolHandlers->handlerForURL($url);
 		my $meta;
 
@@ -281,17 +285,36 @@ sub _getTrackGainDataFromTrack {
 		}
 
     } else {
-        $data{track_gain} = $track->replay_gain();
-        $data{track_peak} = $track->replay_peak();
-
-        my $album = $track->album();
-        if ($album && $album->can('replay_gain')) {
-            $data{album_gain} = $album->replay_gain();
-            $data{album_peak} = $album->replay_peak();
-        }
+        _getLibraryGainData(\%data, $track);
     }
 
     return \%data;
+}
+
+sub _getLibraryGainData {
+    my ($data, $track) = @_;
+
+    $data->{track_gain} = $track->replay_gain();
+    $data->{track_peak} = $track->replay_peak();
+
+    my $album = $track->album();
+    if ($album && $album->can('replay_gain')) {
+        $data->{album_gain} = $album->replay_gain();
+        $data->{album_peak} = $album->replay_peak();
+    }
+}
+
+# Gain for a tmp:// URL: from the library if the file is in it with gain, otherwise from its tags
+sub _getFileGainData {
+    my ($data, $url) = @_;
+    (my $fileUrl = $url) =~ s/^tmp/file/;
+
+    my $track = Slim::Schema->objectForUrl({ url => $fileUrl, checkMTime => 0 });
+    _getLibraryGainData($data, $track) if $track;
+    return if defined $data->{track_gain} || defined $data->{album_gain};
+
+    my $tags = Slim::Formats->readTags($fileUrl) || {};
+    $data->{$_} = $tags->{ 'REPLAYGAIN_' . uc $_ } for qw(track_gain track_peak album_gain album_peak);
 }
 
 
