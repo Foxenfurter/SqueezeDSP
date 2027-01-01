@@ -347,6 +347,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
 - **Depends on:** P1, P2
 - **Status:** written on 2027-01-01 and tested outside LMS, against LMS's own rule picker with six kinds of player; the check in LMS is still to do.
 - **Done differently from the fork:** `installRuleHook` wraps LMS's `getConvertCommand2`. Where a player has our rule for a source, LMS is offered only our rules. The fork reorders `myFormats` instead, which Squeezebox 2, 3, Boom and Transporter do not have, so some sources would skip the DSP there. So `applyFormatOrder`, `coveredFormats`, `nativeFormats`, `applyClientState` and `$MODEL$` are not needed, and were not ported.
+- **Our rules are not in LMS's table:** they are lent to it for each pick. C-3PO skips its copy of an LMS rule where the player has one already, so switching the DSP off left FLAC with no rule. They no longer show on LMS's File Types page.
 - **No usable rule:** if none of our rules can take a stream (remote ALAC or DSD), LMS's rule is used and a warning is logged.
 - **Applying settings:** the playing stream is opened again for every source that can seek, SpotOn and WMA included, and live stations are played again. A paused track uses the new settings when resumed. Spotify Connect, AirPlay and tracks that cannot seek change at the next track.
 - **SpotOn's `son`:** now has rules. It is Ogg that SpotOn passes straight to any player listing `ogg`, so it skipped the DSP.

@@ -9,6 +9,7 @@ my %_initInProgress = ();
 # The state of a player whose section has no rules. Otherwise it is the name of its main template
 use constant STATE_OFF => 'off';
 
+my %_ourRules;          # our commands, by profile. They are not in LMS's table, see reloadOwnRules
 my $_loadedConf = '';   # stamp of the conf our rules were loaded from
 my $_confWrites = 0;    # gives each rewrite its own temporary file
 
@@ -197,6 +198,7 @@ sub _isOurs {
 my $origGetConvert;
 sub installRuleHook {
     return if $origGetConvert;
+    reloadOwnRules();    # LMS has loaded our rules with its own
     $origGetConvert = Slim::Player::TranscodingHelper->can('getConvertCommand2');
     unless( $origGetConvert ) {
         $Plugins::SqueezeDSP::Plugin::log->error("getConvertCommand2 not found, LMS may play some sources without the DSP");
@@ -217,17 +219,30 @@ sub installRuleHook {
         return $origGetConvert->(@_) unless $format;
 
         # $need is passed as a copy, because LMS adds to it
-        # Take the other rules for this source and format out of the table for this one call
-        my $table = \%Slim::Player::TranscodingHelper::commandTable;
-        my $id    = $client->id();
-        my $model = $client->model();
-        my %hidden;
-        for my $profile ( "$type-$type-transcode-*", map { "$type-$format-$_" } "$model-$id", "*-$id", "$model-*", '*-*' ) {
-            $hidden{$profile} = delete $table->{$profile} if exists $table->{$profile} && !_isOurs( $table->{$profile} );
+        # Put our rules in the table, and take the others for this source and format out, for this one call
+        my $table        = \%Slim::Player::TranscodingHelper::commandTable;
+        my $capabilities = \%Slim::Player::TranscodingHelper::capabilities;
+        my $id           = $client->id();
+        my $model        = $client->model();
+        my $ours         = "$type-$format-*-$id";
+        my ( %hidden, %hiddenCapabilities );
+        for my $profile ( "$type-$type-transcode-*", "$type-$format-$model-$id", "$type-$format-$model-*", "$type-$format-*-*", $ours, map { "$ours-$_" } 1 .. 9 ) {
+            $hidden{$profile}             = delete $table->{$profile}        if exists $table->{$profile};
+            $hiddenCapabilities{$profile} = delete $capabilities->{$profile} if exists $capabilities->{$profile};
+        }
+        my @lent = grep { exists $_ourRules{$_} } $ours, map { "$ours-$_" } 1 .. 9;
+        for my $profile ( @lent ) {
+            $table->{$profile}        = $_ourRules{$profile};
+            $capabilities->{$profile} = $capabilities->{ _ownName($profile) };
         }
         my ( $transcoder, $error ) = eval { $origGetConvert->( $song, $type, $streamModes, [ @{ $need || [] } ], $want, $format, $rateOverride ) };
         my $failed = $@;
-        @$table{ keys %hidden } = values %hidden;
+        delete @$table{ @lent };
+        delete @$capabilities{ @lent };
+        @$table{ keys %hidden }                    = values %hidden;
+        @$capabilities{ keys %hiddenCapabilities } = values %hiddenCapabilities;
+        # LMS looks the capabilities up again by this name when it builds the command line
+        $transcoder->{profile} = _ownName( $transcoder->{profile} ) if $transcoder;
         die $failed if $failed;
 
         # None of our rules can take this stream, such as remote DSD. Better played without the DSP than not at all
@@ -252,7 +267,7 @@ sub _otherFormatToTry {
 sub _ourFormat {
     my ( $client, $type ) = @_;
     my $id = $client->id();
-    my @ours = grep { _isOurs( $Slim::Player::TranscodingHelper::commandTable{"$type-$_-*-$id"} ) } qw(flc wav mp3);
+    my @ours = grep { exists $_ourRules{"$type-$_-*-$id"} } qw(flc wav mp3);
     return unless @ours;
     my %takes = map { $_ => 1 } Slim::Player::CapabilitiesHelper::supportedFormats($client);
     return ( grep { $takes{$_} } @ours )[0];
@@ -276,8 +291,13 @@ sub _confStamp {
     return @stat ? "$stat[9] $stat[7]" : '';
 }
 
-# loadConversionTables adds to the tables and never clears them: rules already loaded stay first, and everything
-# else is loaded again. So load into empty tables, take our rules from the result and put the other rules back.
+# The name our rule's capabilities are kept under, which no other plugin uses
+sub _ownName { return "SqueezeDSP:$_[0]" }
+
+# Loads our rules from the conf, and keeps them out of LMS's table. Other plugins change that table: C-3PO gives a
+# player its own copy of LMS's rules when it connects, but not where it finds a rule for that player already. Ours
+# would stop it, and with the DSP switched off later the player would have no rule at all.
+# loadConversionTables only ever adds, so load into empty tables and then put back what was there
 sub reloadOwnRules {
     $_loadedConf = _confStamp();
     my $commands     = \%Slim::Player::TranscodingHelper::commandTable;
@@ -290,11 +310,11 @@ sub reloadOwnRules {
     %$capabilities = ();
     Slim::Player::TranscodingHelper::loadConversionTables();
 
-    for my $profile ( keys %$commands ) {
-        next if _isOurs( $commands->{$profile} );
-        delete $commands->{$profile};
-        delete $capabilities->{$profile};
-    }
+    %_ourRules = map { $_ => $commands->{$_} } grep { _isOurs( $commands->{$_} ) } keys %$commands;
+    my %ourCapabilities = map { _ownName($_) => $capabilities->{$_} } keys %_ourRules;
+
+    %$commands     = ();
+    %$capabilities = %ourCapabilities;
     @$commands{ keys %otherCommands }         = values %otherCommands;
     @$capabilities{ keys %otherCapabilities } = values %otherCapabilities;
 }
