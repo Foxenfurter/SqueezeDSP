@@ -7,6 +7,8 @@ use JSON::XS;
 use Slim::Utils::Log;
 use Slim::Utils::Prefs;
 use Slim::Utils::Cache;
+use Slim::Utils::Timers;
+use Time::HiRes ();
 
 use Slim::Player::Source;
 use Slim::Player::Playlist;
@@ -204,21 +206,64 @@ sub addReplayGain {
     return unless ref $replayGain eq 'HASH' && ($replayGain->{enabled} // '') =~ /^(?:1|true)$/i;
 
     my $song = $client->streamingSong() or return;
-    my $arg  = _replayGainArg($client, $song) or return;
+    my $gains = _trackGains($client, $song) or return;
+    my $arg   = _replayGainArg($gains);
     debug("ReplayGain for " . $client->id() . ": $arg");
 
     # every engine rule sets --bitsout, 24 or 16
     $command =~ s/(\s--bitsout=\d+)(?=\s|$)/ --replaygain=$arg$1/ or return;
+
+    # LMS is about to store its own gain on the song and send that to the player, which must not get ours as well.
+    # So wait until it has
+    Slim::Utils::Timers::setTimer(undef, Time::HiRes::time(), sub { _showGain($song, $replayGain, $gains) });
     return $command;
+}
+
+# Shows the gain the engine applies in Now Playing. LMS leaves it empty when its own ReplayGain is off
+sub _showGain {
+    my ($song, $settings, $gains) = @_;
+    return if defined $song->replayGain();
+    $song->replayGain(sprintf('%.2f', _pickGain($settings, $gains)) + 0);
+}
+
+# The gain in dB that the engine picks. Keep this the same as pickReplayGain in foxLyrionDSP
+sub _pickGain {
+    my ($settings, $gains) = @_;
+    my $fixed = _gainNumber($settings->{fixed_gain}) // -6;
+    return _gainNumber($settings->{spotify_gain}) // -4 if $gains->{spotify};
+
+    my $mode = $settings->{mode} // '';
+    my ($gain, $peak) = @$gains{qw(track_gain track_peak)};
+    if ($mode ne '1') {
+        if (defined $gains->{album_gain}) {
+            ($gain, $peak) = ($gains->{album_gain}, $gains->{album_peak} // $peak) if $mode eq '2' || $gains->{album_match};
+        } elsif ($gains->{album_match}) {
+            return $fixed;
+        }
+    }
+    return $fixed unless defined $gain;
+
+    if (defined $peak && $peak > 0) {
+        my $limit = -20 * log($peak) / log(10);
+        $gain = $limit if $limit < $gain;
+    }
+    return $gain;
 }
 
 # The engine's --replaygain value: track gain, track peak, album gain, album peak, album match,
 # with an empty field for none; or "spotify".
 sub _replayGainArg {
+    my $gains = shift;
+    return 'spotify' if $gains->{spotify};
+    return join(':', (map { $_ // '' } @$gains{qw(track_gain track_peak album_gain album_peak)}), $gains->{album_match});
+}
+
+# The song's gains and peaks as plain numbers, undef for none, and whether it plays in album order; or only spotify
+sub _trackGains {
     my ($client, $song) = @_;
     my $track = $song->currentTrack() or return;
     my $url   = $track->url;
-    return 'spotify' if $url =~ m{^spotify://};
+    return { spotify => 1 } if $url =~ m{^spotify://};
 
     my $data = _getTrackGainDataFromTrack($client, $track, $url);
 
@@ -232,9 +277,10 @@ sub _replayGainArg {
                    || Slim::Player::ReplayGain->trackAlbumMatch($client,  1);
     }
 
-    return join(':',
-        (map { _gainNumber($data->{$_}) // '' } qw(track_gain track_peak album_gain album_peak)),
-        $albumMatch ? 1 : 0);
+    return {
+        album_match => $albumMatch ? 1 : 0,
+        map { $_ => _gainNumber($data->{$_}) } qw(track_gain track_peak album_gain album_peak),
+    };
 }
 
 # A gain or peak as a plain number, or undef. It comes from tags and online services and goes on a
