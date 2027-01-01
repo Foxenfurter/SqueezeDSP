@@ -84,6 +84,10 @@ function LocalDisplayVals() {
     DisplayVal('Preamp', replaceNull(SqueezeDSPData.Client.Preamp, 0));
     DisplayVal('Loudness.listening_level', replaceNull(SqueezeDSPData.Client.Loudness.listening_level,85));
 	// Replay Gain — use specific defaults if not set
+	// An empty gain saved by an earlier version makes the engine ignore all ReplayGain settings, so replace it
+	const rg = SqueezeDSPData.Client.ReplayGain;
+	if (rg && rg.fixed_gain === '') rg.fixed_gain = -6.0;
+	if (rg && rg.spotify_gain === '') rg.spotify_gain = -4.0;
 	const rgFixed = (SqueezeDSPData.Client.ReplayGain && SqueezeDSPData.Client.ReplayGain.fixed_gain != null)
     ? SqueezeDSPData.Client.ReplayGain.fixed_gain
     : -6.0;
@@ -94,7 +98,7 @@ function LocalDisplayVals() {
     : -4.0;
 	document.getElementById('val_ReplayGain.spotify_gain').value = rgSpotify;
 
-	DisplayVal('FIRStrength', replaceNull(SqueezeDSPData.Client.FIRStrength, 100));
+	DisplayVal('FIRStrength', SqueezeDSPData.Client.FIRStrength ?? 100);
 
 	// Crossfeed — restore radio state
 	const cfVal = replaceNull(SqueezeDSPData.Client.Crossfeed, 'off');

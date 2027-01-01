@@ -135,8 +135,8 @@ $thistag = "squeezedsp";
 $thisapp = "SqueezeDSP";
 my $binary;
 my $settingstag = "SqueezeDSPSettings";
-my $confBegin = "SqueezeDSP#begin";
-my $confEnd = "SqueezeDSP#end";
+our $confBegin = "SqueezeDSP#begin";
+our $confEnd = "SqueezeDSP#end";
 my $modeAdjust       = "PLUGIN.SqueezeDSP.Adjust";
 my $modeValue        = "PLUGIN.SqueezeDSP.Value";
 my $modePresets      = "PLUGIN.SqueezeDSP.Presets";
@@ -215,12 +215,13 @@ sub initPlugin {
     # Binary setup and housekeeping
     Plugins::SqueezeDSP::Binary::setup_binary($class);
     Plugins::SqueezeDSP::Binary::housekeeping();
-    Plugins::SqueezeDSP::Configuration::removeNativeConversion();
+    Plugins::SqueezeDSP::Configuration::installRuleHook();
 
     # Event subscription
     #Slim::Control::Request::subscribe(\&clientEvent, [['client'],['new', 'reconnect']]);
 	Slim::Control::Request::subscribe(\&clientEventNew, [['client'],['new']]);
 	Slim::Control::Request::subscribe(\&clientEventReconnect, [['client'],['reconnect']]);
+	Slim::Control::Request::subscribe(\&syncEvent, [['sync']]);
 
 	# add this for gain logging
 	#Slim::Control::Request::subscribe(\&_trackChanged, [['playlist'],['newsong']]);
@@ -252,7 +253,13 @@ sub clientEventReconnect {
     return unless defined $client;
 	Plugins::SqueezeDSP::Utils::debug( "Existing Client reconnected" );
     Plugins::SqueezeDSP::Configuration::initConfiguration($client);
-	Plugins::SqueezeDSP::Configuration::removeNativeConversion();
+}
+
+sub syncEvent {
+    my $request = shift;
+    my $client  = $request->client();
+    return unless defined $client;
+    Plugins::SqueezeDSP::Configuration::warnMixedSync($client);
 }
 
 sub webPages {

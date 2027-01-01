@@ -301,7 +301,7 @@ print ( $myversion );
     <TD class="rowSuffix">
         <Input type="number" class="OutputVal" min="-20" max="0" step="0.1"
                id="val_ReplayGain.fixed_gain" title='[% "PLUGIN_SQUEEZEDSP_REPLAYGAIN_FIXED" | string %]'
-               onchange="NewFieldValue('ReplayGain.fixed_gain', this, false);"></Input>
+               onchange="if (holdNumberBox(this)) NewFieldValue('ReplayGain.fixed_gain', this, false);"></Input>
     </TD>
 </TR>
 <TR id="control_ReplayGain.spotify_gain">
@@ -315,7 +315,7 @@ print ( $myversion );
     <TD class="rowSuffix">
         <Input type="number" class="OutputVal" min="-20" max="0" step="0.1"
                id="val_ReplayGain.spotify_gain"
-               onchange="NewFieldValue('ReplayGain.spotify_gain', this, false);"></Input>
+               onchange="if (holdNumberBox(this)) NewFieldValue('ReplayGain.spotify_gain', this, false);"></Input>
     </TD>
 </TR>
 
