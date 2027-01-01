@@ -54,13 +54,21 @@ sub logsummaryQuery {
 
     Plugins::SqueezeDSP::Utils::debug("Opening log file " . $Plugins::SqueezeDSP::Plugin::logfile . " for " . $clientID);
     if (! -e $Plugins::SqueezeDSP::Plugin::logfile) {
-        Plugins::SqueezeDSP::Utils::debug("Log file does not exist: $Plugins::SqueezeDSP::Plugin::logfile");
+        Plugins::SqueezeDSP::Utils::debugOnce('logfile', "Log file does not exist: $Plugins::SqueezeDSP::Plugin::logfile");
         $request->addResult("trackcount", 0);
         $request->setStatusDone();
         return;
     }
 
+    Plugins::SqueezeDSP::Utils::debugOnce('logfile');
+
     open(FILE, "<$Plugins::SqueezeDSP::Plugin::logfile") or die("Could not open log file. $!\n");
+    # The open page asks every 15 seconds and LMS waits while this runs, so read only the end of a long log
+    my $tail = 1024 * 1024;
+    if (-s FILE > $tail) {
+        seek(FILE, -$tail, 2);
+        <FILE>;    # the rest of a line cut in two
+    }
     while(<FILE>) {
         my($line) = $_;
         chomp($line);
@@ -344,8 +352,10 @@ sub readClientSettings {
     Plugins::SqueezeDSP::Utils::debug("query: readClientSettings");
     my $myJSONFile = Plugins::SqueezeDSP::Utils::getPrefFile($client);
     Plugins::SqueezeDSP::Utils::debug("Reading preset file: $myJSONFile");
-    
+    $request->addResult('debug_log', Plugins::SqueezeDSP::Binary::debugOn());
+
     if (open(my $fh, '<', $myJSONFile)) {
+        Plugins::SqueezeDSP::Utils::debugOnce("settings:$myJSONFile");
         local $/;
         my $jsonContent = <$fh>;
         close $fh;
@@ -355,7 +365,7 @@ sub readClientSettings {
         $request->setStatusDone();
     } else {
 		# probably a new player
-        Plugins::SqueezeDSP::Utils::debug("No settings file found for $myJSONFile - returning empty defaults");
+        Plugins::SqueezeDSP::Utils::debugOnce("settings:$myJSONFile", "No settings file found for $myJSONFile - returning empty defaults");
         $request->addResult('json', '{}');
         $request->addResult('clientName', $client->name);
        	$request->addResult('revision', $Plugins::SqueezeDSP::Plugin::revision);
@@ -539,7 +549,9 @@ sub deletepresetCommand {
     # If deleted preset was the active one, clear both prefs
     my $lastPreset =
       Plugins::SqueezeDSP::Utils::getPref( $client, 'Last_preset' ) // '';
-    if ( $lastPreset eq $key ) {
+    # Last_preset is the file's path after a load, and its name after a save
+    my $name = fileparse( $file, qr/\.preset\.json$/ );
+    if ( $lastPreset eq $key || $lastPreset eq $name ) {
         Plugins::SqueezeDSP::Utils::setPref( $client, 'Last_preset', '' );
         Plugins::SqueezeDSP::Utils::setPref( $client, 'Preset',      '' );
     }
@@ -556,6 +568,21 @@ sub deletepresetCommand {
     $request->setStatusDone();
 }
 
+# The engine's debug log, for every player: set:1 or set:0 switches it, without it this only reads it
+sub debuglogCommand {
+    my $request = shift;
+    if ( $request->isNotQuery( [[ $Plugins::SqueezeDSP::Plugin::thistag . '.debuglog' ]] ) ) {
+        $request->setStatusBadDispatch();
+        return;
+    }
+    my $set = $request->getParam('set');
+    if ( defined $set ) {
+        return $request->setStatusBadParams() unless $set =~ /^[01]$/;
+        Plugins::SqueezeDSP::Binary::setDebug($set);
+    }
+    $request->addResult( 'debug', Plugins::SqueezeDSP::Binary::debugOn() );
+    $request->setStatusDone();
+}
 
 sub clearlogCommand {
     my $request = shift;

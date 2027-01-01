@@ -38,6 +38,20 @@ sub debug {
     $Plugins::SqueezeDSP::Plugin::log->info($thisapp . ": " . $txt . "\n");
 }
 
+# For a failure that the open page meets at every poll, such as a missing log: logged once while it lasts.
+# debugOnce(key, text) logs it, debugOnce(key) says it has cleared.
+my %loggedOnce;
+sub debugOnce {
+    my ($key, $txt) = @_;
+    if (!defined $txt) {
+        delete $loggedOnce{$key};
+        return;
+    }
+    return if ($loggedOnce{$key} // '') eq $txt;
+    $loggedOnce{$key} = $txt;
+    debug($txt);
+}
+
 sub oops {
     my ($client, $desc, $message) = @_;
     $Plugins::SqueezeDSP::Plugin::log->warn("oops: " . $desc . ' - ' . $message);

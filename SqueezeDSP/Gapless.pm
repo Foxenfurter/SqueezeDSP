@@ -22,6 +22,10 @@ sub init {
     Slim::Control::Request::subscribe(\&_playlistChanged, [['playlist']]);
 }
 
+sub shutdown {
+    Slim::Control::Request::unsubscribe(\&_playlistChanged);
+}
+
 # The engine makes the same changes to the id. LMS gives it an id with . and : as -
 sub _path {
     my $id = lc shift;
