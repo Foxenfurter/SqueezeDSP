@@ -158,6 +158,7 @@ use Plugins::SqueezeDSP::Configuration;
 use Plugins::SqueezeDSP::UI_Functions;
 use Plugins::SqueezeDSP::Utils;
 use Plugins::SqueezeDSP::Binary;
+use Plugins::SqueezeDSP::Gapless;
 
 sub initPlugin {
     my $class = shift;
@@ -207,8 +208,12 @@ sub initPlugin {
 	Slim::Control::Request::addDispatch([ $thistag . '.deletepreset' ], [ 1, 1, 1, \&Plugins::SqueezeDSP::UI_Functions::deletepresetCommand ]);
     Slim::Control::Request::addDispatch([$thistag . '.clearlog'], [1, 1, 0, \&Plugins::SqueezeDSP::UI_Functions::clearlogCommand]);
 
-    # Hands each track's ReplayGain to the engine
-    Plugins::SqueezeDSP::Utils::installReplayGainHook();
+    # Hands each track's ReplayGain to the engine, and tells it what plays before and after the track
+    Plugins::SqueezeDSP::Utils::installStreamStartHook(
+        ReplayGain => \&Plugins::SqueezeDSP::Utils::addReplayGain,
+        Gapless    => \&Plugins::SqueezeDSP::Gapless::streamStart,
+    );
+    Plugins::SqueezeDSP::Gapless::init();
 
 
 
