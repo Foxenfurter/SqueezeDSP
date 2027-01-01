@@ -349,14 +349,14 @@ print ( $myversion );
         </TD>
         <TD class="Slide">
             <input class="range" type="range" orient="horizontal"
-                   min="-12" max="12" step="0.1" value="0"
+                   min="-40" max="40" step="0.1" value="0"
                    onpointerdown="showBubble(this)" onpointerup="hideBubble(this)"
                    ondblclick="SliderReset.call(this);" onchange="iSlide(this)"
                    id="Balance">
             <output id="BalanceBubble" class="bubble"></output>
         </TD>
         <TD class="rowSuffix">
-            <Input type="number" class="OutputVal" min="-12" max="12" step="0.1"
+            <Input type="number" class="OutputVal" min="-40" max="40" step="0.1"
                    id="val_Balance" onChange="valInputDecimal(this);"></Input>
         </TD>
     </TR>

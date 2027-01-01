@@ -11,6 +11,8 @@ use Slim::Utils::Cache;
 use Slim::Player::Source;
 use Slim::Player::Playlist;
 use Slim::Player::ProtocolHandlers;
+use Slim::Player::ReplayGain;
+use Slim::Player::TranscodingHelper;
 use Slim::Schema;
 # Access Plugin's variables
 
@@ -169,79 +171,82 @@ sub SaveJSONFile {
     return;
 }
 
-sub _trackGainQuery {
-    my $request = shift;
-    my $client  = $request->client();
-	
-    debug("_trackGainQuery called for player: " . ($client ? $client->id() : 'unknown'));
-    unless ($client) {
-        $request->setStatusBadParams();
+# ReplayGain is handed to the engine on its command line as each stream starts, rather than the
+# engine asking LMS for it. On Windows LMS can be blocked waiting for the engine's first output,
+# so a query from the engine would time out and the track would get the fixed gain.
+
+# Wraps LMS's tokenizeConvertCommand2, which builds the command for every transcoded stream.
+my $origTokenize;
+sub installReplayGainHook {
+    return if $origTokenize;
+    $origTokenize = Slim::Player::TranscodingHelper->can('tokenizeConvertCommand2');
+    unless ($origTokenize) {
+        $Plugins::SqueezeDSP::Plugin::log->error("tokenizeConvertCommand2 not found, ReplayGain will use the fixed gain");
         return;
     }
+    no strict 'refs';
+    no warnings 'redefine';
+    *{'Slim::Player::TranscodingHelper::tokenizeConvertCommand2'} = sub {
+        my $transcoder = $_[0];
+        my $command    = $origTokenize->(@_);
+        # never let a ReplayGain problem stop playback, the engine falls back to the fixed gain
+        my $withGain = eval { _addReplayGain($transcoder, $command) };
+        $Plugins::SqueezeDSP::Plugin::log->warn("ReplayGain lookup failed: $@") if $@;
+        return $withGain // $command;
+    };
+}
 
-    my $song = $client->streamingSong();
-    unless ($song) {
-        $request->addResult('error', 'no_song');
-        $request->setStatusDone();
-        return;
-    }
+# Returns the command with --replaygain added for the engine, or undef to leave it as it is.
+sub _addReplayGain {
+    my ($transcoder, $command) = @_;
+    return unless defined $command;
+    return unless index($transcoder->{command} // '', '[' . $Plugins::SqueezeDSP::Plugin::convolver . ']') >= 0;
 
-    # current track
-    my $currentGain = _getTrackGainData($client, $song);
-    $request->addResult('url',             $currentGain->{url})        if defined $currentGain->{url};
-    $request->addResult('track_gain',      $currentGain->{track_gain}) if defined $currentGain->{track_gain};
-    $request->addResult('track_peak',      $currentGain->{track_peak}) if defined $currentGain->{track_peak};
-    $request->addResult('album_gain',      $currentGain->{album_gain}) if defined $currentGain->{album_gain};
-    $request->addResult('album_peak',      $currentGain->{album_peak}) if defined $currentGain->{album_peak};
-	$request->addResult('album_id',        $currentGain->{album_id})   if defined $currentGain->{album_id};
+    my $client = Slim::Player::Client::getClient($transcoder->{clientid}) or return;
+    my $config = LoadJSONFile(getPrefFile($client)) or return;
+    my $replayGain = $config->{Client}->{ReplayGain};
+    return unless ref $replayGain eq 'HASH' && ($replayGain->{enabled} // '') =~ /^(?:1|true)$/i;
 
-    # Determine whether the current track is in album sequence with either its
-    # neighbour in the playlist. trackAlbumMatch() checks whether the track at
-    # the given offset (+1 next, -1 previous) is adjacent on the same album.
-    # The || means: if either comparison returns true, album_match is true.
-    # trackAlbumMatch() handles edge cases internally (first/last track,
-    # playlist wrap-around, repeat mode) so no extra logic is needed here.
-	my $albumMatch = 0;
-    if (defined $currentGain->{album_gain}) {
-        # Check whether the current track is in album sequence with either neighbour.
-        # || means: true if either the previous (-1) or next (+1) track matches.
-        # trackAlbumMatch() handles edge cases (first/last track, repeat mode) internally.
+    my $song = $client->streamingSong() or return;
+    my $arg  = _replayGainArg($client, $song) or return;
+    debug("ReplayGain for " . $client->id() . ": $arg");
+
+    # every engine rule sets --bitsout, 24 or 16
+    $command =~ s/(\s--bitsout=\d+)(?=\s|$)/ --replaygain=$arg$1/ or return;
+    return $command;
+}
+
+# The engine's --replaygain value: track gain, track peak, album gain, album peak, album match,
+# with an empty field for none; or "spotify".
+sub _replayGainArg {
+    my ($client, $song) = @_;
+    my $track = $song->currentTrack() or return;
+    my $url   = $track->url;
+    return 'spotify' if $url =~ m{^spotify://};
+
+    my $data = _getTrackGainDataFromTrack($client, $track, $url);
+
+    # True if the track before (-1) or after (+1) is its neighbour on the same album.
+    # trackAlbumMatch() handles the edge cases (first/last track, repeat mode) itself.
+    # Also reported for a remote album without an album gain (album_id is only set for remote
+    # tracks): the engine then uses the fixed gain, so the album keeps its relative levels.
+    my $albumMatch = 0;
+    if (defined _gainNumber($data->{album_gain}) || defined $data->{album_id}) {
         $albumMatch = Slim::Player::ReplayGain->trackAlbumMatch($client, -1)
                    || Slim::Player::ReplayGain->trackAlbumMatch($client,  1);
     }
 
-    $request->addResult('album_match', $albumMatch ? 1 : 0);
-
-    # next track
-    my $nextIndex = Slim::Player::Source::streamingSongIndex($client) + 1;
-    my $nextURL   = Slim::Player::Playlist::track($client, $nextIndex);
-
-    # track() returns an object for remote tracks - extract url string
-    if (ref $nextURL) {
-        $nextURL = $nextURL->url();
-    }
-
-    if ($nextURL) {
-        my $nextTrack = Slim::Schema->objectForUrl({ 'url' => $nextURL, 'create' => 1, 'readTags' => 1 });
-        if ($nextTrack) {
-            my $nextGain = _getTrackGainDataFromTrack($client, $nextTrack, $nextURL);
-            $request->addResult('next_url',        $nextGain->{url})        if defined $nextGain->{url};
-            $request->addResult('next_track_gain', $nextGain->{track_gain}) if defined $nextGain->{track_gain};
-            $request->addResult('next_track_peak', $nextGain->{track_peak}) if defined $nextGain->{track_peak};
-            $request->addResult('next_album_gain', $nextGain->{album_gain}) if defined $nextGain->{album_gain};
-            $request->addResult('next_album_peak', $nextGain->{album_peak}) if defined $nextGain->{album_peak};
-			$request->addResult('next_album_id',   $nextGain->{album_id})    if defined $nextGain->{album_id};
-        }
-    }
-
-    $request->setStatusDone();
+    return join(':',
+        (map { _gainNumber($data->{$_}) // '' } qw(track_gain track_peak album_gain album_peak)),
+        $albumMatch ? 1 : 0);
 }
 
-sub _getTrackGainData {
-    my ($client, $song) = @_;
-    my $track = $song->currentTrack();
-    return {} unless $track;
-    return _getTrackGainDataFromTrack($client, $track, $track->url);
+# A gain or peak as a plain number, or undef. It comes from tags and online services and goes on a
+# command line, so nothing else may get through.
+sub _gainNumber {
+    my $value = shift;
+    return undef unless defined $value && !ref $value;
+    return $value =~ /^\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?:\s*dB)?\s*$/i ? $1 : undef;
 }
 
 sub _getTrackGainDataFromTrack {
@@ -268,7 +273,8 @@ sub _getTrackGainDataFromTrack {
 		# Fall back to metadata for track gain/peak if not provided directly
 		unless (defined $data{track_gain}) {
 			$data{track_gain} = $meta->{replay_gain} if $meta;
-			$data{track_peak} = $meta->{replay_peak} if $meta;
+			# Qobuz calls it replay_peak, TIDAL peak
+			$data{track_peak} = $meta->{replay_peak} // $meta->{peak} if $meta;
 		}
 
 		my $albumId = $meta ? $meta->{albumId} : undef;
@@ -307,8 +313,6 @@ sub _getTrackGainDataFromTrack {
         if ($album && $album->can('replay_gain')) {
             $data{album_gain} = $album->replay_gain();
             $data{album_peak} = $album->replay_peak();
-            # *** NEW: expose album identifier for local tracks too ***
-            $data{album_id}   = 'local:album:' . $album->id();
         }
     }
 

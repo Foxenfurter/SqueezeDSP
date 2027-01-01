@@ -191,7 +191,7 @@ sub initPlugin {
 
 	#$gainLog = catdir(Slim::Utils::OSDetect::dirsFor('log'), "gain.log");  # add this
 	
-   # $myconfigrevision = Plugins::SqueezeDSP::TemplateConfig::get_config_revision();
+    $myconfigrevision = Plugins::SqueezeDSP::TemplateConfig::get_config_revision();
     # ======== END: VARIABLE INITIALIZATION ========
 
     Plugins::SqueezeDSP::Utils::debug("plugin " . $revision . " enabled");
@@ -207,7 +207,8 @@ sub initPlugin {
 	Slim::Control::Request::addDispatch([ $thistag . '.deletepreset' ], [ 1, 1, 1, \&Plugins::SqueezeDSP::UI_Functions::deletepresetCommand ]);
     Slim::Control::Request::addDispatch([$thistag . '.clearlog'], [1, 1, 0, \&Plugins::SqueezeDSP::UI_Functions::clearlogCommand]);
 
-	Slim::Control::Request::addDispatch([$thistag . '.trackgain'], [1, 1, 0, \&Plugins::SqueezeDSP::Utils::_trackGainQuery]);
+    # Hands each track's ReplayGain to the engine
+    Plugins::SqueezeDSP::Utils::installReplayGainHook();
 
 
 
