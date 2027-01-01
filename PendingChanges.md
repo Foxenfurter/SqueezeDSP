@@ -189,7 +189,7 @@ Also check that:
 
 ## Bring over the remaining changes from Simon Arnold's fork
 
-**Status:** in progress. P0 to P5 are done. E3 is written, with live checks left. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
+**Status:** in progress. P0 to P5 and E3 are done. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
 
 **Live checks so far:** one Windows player with C-3PO installed. Synced players and the Pi are not tested. On the Pi, check that LMS can write to the plugin folder, as the conf is now replaced and not edited in place.
 
@@ -244,7 +244,7 @@ Found by reading the code while comparing it with the fork; not reproduced in LM
 | [ ] | `--trackURL=` is lower-cased; harmless today, but it would stop gapless matching | `LyrionDSPSettings.go` | G1 |
 | [ ] | The end of the filter's decay is cut off when no track follows | `LyrionDSPProcessAudio.go` | G1 |
 | [ ] | At a gapless join, the last track's decay plays at the next track's gain | `LyrionDSPProcessAudio.go` | G2 |
-| [ ] | 32-bit whole-number audio is read as floating point and plays as loud noise: raw input, 32-bit FLAC (decoded to raw) and WAV files with an extensible header. 64-bit float WAV with that header is silent | `foxAudioDecoder.go`, `foxWavReader.go` | E3, engine in `main`, live check left |
+| [x] | 32-bit whole-number audio is read as floating point and plays as loud noise: raw input, 32-bit FLAC (decoded to raw) and WAV files with an extensible header. 64-bit float WAV with that header is silent | `foxAudioDecoder.go`, `foxWavReader.go` | E3 |
 | [ ] | A command-line option the engine cannot read crashes it, and its help text goes to stdout, where it plays as a burst of noise. `main` uses the log before checking the start-up error, and `displayUsage` should write to stderr. Seen with `--replaygain=rubbish`; the plugin never sends a bad value | `foxLyrionDSP.go`, `LyrionDSPSettings.go` | no slice yet |
 | [ ] | `foxAudioDecoder` and `foxWavReader` tests do not compile; `TestPEQConvolveVsImpulse` panics | foxAudioLib | no slice yet |
 
@@ -456,19 +456,19 @@ Our own addition, not from the fork, so there is no diff.
 - **Cost:** one extra FFT per channel, only when a filter is built. Nothing per block.
 - **Verify:** `go test -run RMSGain ./foxConvolverPartition/`. Play one track at 96 and 192 kHz with the same FIR and ReplayGain on: `convolverRMSGain` in the log matches.
 
-#### [ ] E3. Read 32-bit whole-number audio, drop sox from the SpotOn rules
+#### [x] E3. Read 32-bit whole-number audio, drop sox from the SpotOn rules
 
 Our own addition, not from the fork, so there is no diff.
 
 - **Files:** `foxAudioLib/foxAudioDecoder/foxAudioDecoder.go`, `foxAudioLib/foxAudioDecoder/foxWavReader/foxWavReader.go`, `foxAudioLib/foxAudioDecoder/formatTest/format_test.go` (new), `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/Bin/publish*/`
 - **Depends on:** P0; P2 (same rules file)
-- **Status:** the engine change is in foxAudioLib `5cf736f`, and the six programs built with it are in `Bin` since `9cc6c24`. The five SpotOn rules no longer use sox (config revision 0.2.09). Old and new rules were compared through the shipped Windows engine with 16, 24 and 32-bit tones at 44.1 and 96 kHz: 16 and 24-bit output is identical, and 32-bit differs by at most one 24-bit step. Still to do: the checks in LMS.
+- **Status:** the engine change is in foxAudioLib `5cf736f`, and the six programs built with it are in `Bin` since `9cc6c24`. The five SpotOn rules no longer use sox (config revision 0.2.09). Old and new rules were compared through the shipped Windows engine with 16, 24 and 32-bit tones at 44.1 and 96 kHz: 16 and 24-bit output is identical, and 32-bit differs by at most one 24-bit step. In LMS on the Windows player, 32-bit WAVs with both kinds of header play as a clean low tone; the 32-bit FLAC does not play, as expected (see Verify). SpotOn plays normally with the new rules. Also available for high-rate checks: `Music\Formats\test_768k_24bit.wav`, a 30-second 1 kHz test tone (768 kHz, 24-bit, mono, peak -18 dB).
 - **Change, engine:** two small faults sent 32-bit whole numbers down the floating-point path in `convert32Bit`, which already handles both.
   - Raw input: the `"PCM"` case in `Initialise` never sets the format. Add `myDecoder.WavDecoder.AudioFormat = foxWavReader.PCM`.
   - WAV with an extensible header: the format ID never matches, as its first bytes are stored in the opposite order to the constants (and `waveFormatExPCM` is the wrong ID). Right after `w.formatEx` is set from `guidBytes`, add `w.audioFormat = mapUint16ToWaveFormat(binary.LittleEndian.Uint16(guidBytes))`. Correcting the constant alone does not fix it.
-- **Change, rules:** once the new engine is in `Bin`, remove the sox step from the five SpotOn rules (`soc` to mp3, wav and flc, `smp` to mp3, `sof` to flc) and pass `--bitsin=$SAMPLESIZE$`, as the Spotty rules do. Raise the config revision. Never ship these rules with an older engine: 32-bit SpotOn audio would play as loud noise.
+- **Change, rules:** once the new engine is in `Bin`, remove the sox step from the five SpotOn rules (`soc` to mp3, wav and flc, `smp` to mp3, `sof` to flc) and pass `--bitsin=$SAMPLESIZE$`, as the Spotty rules do. Raise the config revision. Never ship these rules with an older engine: any 32-bit audio sent to them would play as loud noise.
 - **Cost:** nothing per block in the engine. Saves one sox process per SpotOn track; not measured.
-- **Verify:** `go test ./foxAudioDecoder/formatTest/` in foxAudioLib (four of its 12 cases fail without the fix). Play a 32-bit FLAC, which has not been tried, and a 32-bit WAV. After the rule change, play SpotOn with its 32-bit (Soloist) and 16-bit (librespot) backends. Start at low volume.
+- **Verify:** `go test ./foxAudioDecoder/formatTest/` in foxAudioLib (four of its 12 cases fail without the fix). Play a 32-bit WAV with each kind of header, starting at low volume. A 32-bit FLAC cannot be checked with the `flac` 1.3.4 that LMS includes on Windows: it stops with "bits per sample is 32, must be 4-24", and 32-bit needs `flac` 1.4 or later. After the rule change, play SpotOn, skip a track, and try Spotify Connect. SpotOn 2.3.18 sets no sample size, so LMS passes 16 bits; no 32-bit SpotOn source is known.
 
 #### [ ] F1. Built-in FLAC encoder, replacing sox
 
