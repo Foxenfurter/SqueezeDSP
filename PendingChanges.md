@@ -189,9 +189,9 @@ Also check that:
 
 ## Bring over the remaining changes from Simon Arnold's fork
 
-**Status:** in progress. P0 to P5, E1 and E3 are done. G1 and G2 are written and pass their tests, but have not been played in LMS. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
+**Status:** in progress. P0 to P5, E1, E3, G1 and G2 are done. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
 
-**Live checks so far:** one Windows player with C-3PO installed. Synced players and the Pi are not tested. On the Pi, check that LMS can write to the plugin folder, as the conf is now replaced and not edited in place.
+**Live checks so far:** one Windows player with C-3PO installed. Synced players and the Pi are not tested, including the Pi's CPU use with E1, G1 and G2. On the Pi, check that LMS can write to the plugin folder, as the conf is now replaced and not edited in place.
 
 **Added:** 2027-01-01
 **Compared:** fork `9c9ab1d` (0.1.72.83) with this working tree, foxAudioLib `33d01f2` and foxLyrionDSP `fb4e039`. Source: [FORK-CHANGES.md](https://github.com/SimonArnold002/SqueezeDSP/blob/main/FORK-CHANGES.md).
@@ -241,9 +241,9 @@ Found by reading the code while comparing it with the fork; not reproduced in LM
 | [x] | An empty fixed gain makes the engine drop all ReplayGain settings (reported by the fork) | `sqdsp_peq_ctl.js` | P5 |
 | [ ] | Plugin clean-up never runs: LMS calls `shutdownPlugin`, not `shutdown` | `Plugin.pm` | P7 |
 | [x] | With ReplayGain on and a filter loaded, the level rises with the sample rate | `foxConvolverPartition.go` | E1 |
-| [ ] | `--trackURL=` is lower-cased; harmless today, but it would stop gapless matching | `LyrionDSPSettings.go` | G1 |
-| [ ] | The end of the filter's decay is cut off when no track follows | `LyrionDSPProcessAudio.go` | G1 |
-| [ ] | At a gapless join, the last track's decay plays at the next track's gain | `LyrionDSPProcessAudio.go` | G2 |
+| [x] | `--trackURL=` is lower-cased; harmless today, but it would stop gapless matching | `LyrionDSPSettings.go` | G1 |
+| [x] | The end of the filter's decay is cut off when no track follows | `LyrionDSPProcessAudio.go` | G1 |
+| [x] | At a gapless join, the last track's decay plays at the next track's gain | `LyrionDSPProcessAudio.go` | G2 |
 | [x] | 32-bit whole-number audio is read as floating point and plays as loud noise: raw input, 32-bit FLAC (decoded to raw) and WAV files with an extensible header. 64-bit float WAV with that header is silent | `foxAudioDecoder.go`, `foxWavReader.go` | E3 |
 | [ ] | A command-line option the engine cannot read crashes it, and its help text goes to stdout, where it plays as a burst of noise. `main` uses the log before checking the start-up error, and `displayUsage` should write to stderr. Seen with `--replaygain=rubbish`; the plugin never sends a bad value | `foxLyrionDSP.go`, `LyrionDSPSettings.go` | no slice yet |
 | [ ] | `foxAudioDecoder` and `foxWavReader` tests do not compile; `TestPEQConvolveVsImpulse` panics | foxAudioLib | no slice yet |
@@ -500,7 +500,7 @@ Our own addition, not from the fork, so there is no diff.
 
 ### Gapless and stream-start slices
 
-#### [ ] G1. Gapless note, filter tails played out
+#### [x] G1. Gapless note, filter tails played out
 
 - **Files:** `SqueezeDSP/Gapless.pm` (new), `SqueezeDSP/Plugin.pm`, `SqueezeDSP/Utils.pm`, `foxLyrionDSP/LyrionDSPProcessAudio/gapless.go` (new), `foxLyrionDSP/LyrionDSPProcessAudio/gapless_test.go` (new), `foxLyrionDSP/LyrionDSPProcessAudio/LyrionDSPProcessAudio.go`, `foxLyrionDSP/LyrionDSPProcessAudio/resample.go`, `foxLyrionDSP/LyrionDSPSettings/LyrionDSPSettings.go`
 - **Diff:** this commit has the first, simplest version.
@@ -510,7 +510,7 @@ Our own addition, not from the fork, so there is no diff.
   git diff --ignore-space-at-eol a11e1c9:LyrionDSPSettings/LyrionDSPSettings.go 9c9ab1d:engine/foxLyrionDSP/LyrionDSPSettings/LyrionDSPSettings.go
   ```
 - **Depends on:** P0
-- **Status:** written, not played in LMS yet. In tests that run whole tracks through the engine, three gapless tracks match one long track, resampled or not. The Windows program also gives identical FLAC output. `Gapless.pm` was tested with stand-ins for the LMS modules.
+- **Status:** done, signed off on 2027-01-01 after light testing in LMS on the Windows player: a gapless join between two 96 kHz Qobuz tracks, and seeks, which start clean. Not checked in LMS: a long reverb tail, shuffle, and removing the next track. In tests that run whole tracks through the engine, three gapless tracks match one long track, resampled or not. The Windows program also gives identical FLAC output. `Gapless.pm` was tested with stand-ins for the LMS modules.
 - **Different from the fork:** player ids with dots (IP addresses) also find their note; the old note is removed first, so a failure never leaves a wrong one; the resampler is emptied with its own `Flush`. Tracks at different source rates that go out at the same rate are joined too.
 - **Change:** the plugin writes a small file per player saying whether this track continues the last one and what follows. The engine uses the saved state only when it does, and otherwise plays each filter out to its end, which is cut off today. Skip everything to do with DSD.
   - From the settings diff take only `raw`. `--trackURL=` is lower-cased today, so the previous track would never match.
@@ -519,7 +519,7 @@ Our own addition, not from the fork, so there is no diff.
 - **Cost:** one small file read at each end of a track; the stream gets longer by the filter's length when nothing follows.
 - **Verify:** `go test ./LyrionDSPProcessAudio/`. Play a gapless album, then seek, skip, shuffle, and remove the next track: no click, and no leftover sound from an earlier track. A long reverb impulse decays fully after the last track.
 
-#### [ ] G2. Each track keeps its own gain at a join
+#### [x] G2. Each track keeps its own gain at a join
 
 - **Files:** `foxLyrionDSP/LyrionDSPProcessAudio/joingain.go` and `joingain_test.go` (new), `foxLyrionDSP/LyrionDSPProcessAudio/LyrionDSPProcessAudio.go`, `foxLyrionDSP/LyrionDSPProcessAudio/gapless.go`, `foxAudioLib/foxConvolverPartition/foxConvolverPartition.go`, `foxAudioLib/foxConvolverPartition/joingain_test.go` and `junction_test.go` (new)
 - **Diff:**
@@ -528,7 +528,7 @@ Our own addition, not from the fork, so there is no diff.
   git diff 0c2dcd0^ 0c2dcd0 -- engine/foxAudioLib/foxConvolverPartition/junction_test.go
   ```
 - **Depends on:** G1
-- **Status:** written, not played in LMS yet. In the tests each track and its decay match the track played alone at its own gain, including 96 to 192 kHz on a 48 kHz player. With `joinGain` turned off the same tests fail.
+- **Status:** done, signed off on 2027-01-01 with G1. Playlists with different gains or mixed sample rates were not checked in LMS. In the tests each track and its decay match the track played alone at its own gain, including 96 to 192 kHz on a 48 kHz player. With `joinGain` turned off the same tests fail.
 - **Different from the fork:** there is no silence between tracks when the source rate changes. `restoreResampler` sends the last track's final samples first, and its filter decay carries on under the next track. There is no separate `playOutLast`.
 - **Change:** the last track's filter decay currently plays at the next track's ReplayGain. `joinGain` scales the carried state with `ScaleState`; `foxStreamResampler` already has `Scale`. The same commit has `playOutLast`, which finishes the last track properly when the source rate changes. Leave out its `length.go` part until X1.
 - **Cost:** one pass over the saved state at the start, only when the gain differs.
