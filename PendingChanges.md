@@ -225,7 +225,7 @@ Decided against: the fork's larger convolver partitions at 176.4 kHz and up, and
 
 ### Known bugs in the current code
 
-Found by reading the code while comparing it with the fork; not reproduced in LMS, except the last row, which was run. Tick each one when its slice is verified.
+Found by reading the code while comparing it with the fork; not reproduced in LMS. The last two rows were reproduced by running the code. Tick each one when its slice is verified.
 
 | Done | Bug | Where | Fixed in |
 |---|---|---|---|
@@ -240,6 +240,7 @@ Found by reading the code while comparing it with the fork; not reproduced in LM
 | [ ] | `--trackURL=` is lower-cased; harmless today, but it would stop gapless matching | `LyrionDSPSettings.go` | G1 |
 | [ ] | The end of the filter's decay is cut off when no track follows | `LyrionDSPProcessAudio.go` | G1 |
 | [ ] | At a gapless join, the last track's decay plays at the next track's gain | `LyrionDSPProcessAudio.go` | G2 |
+| [ ] | A command-line option the engine cannot read crashes it, and its help text goes to stdout, where it plays as a burst of noise. `main` uses the log before checking the start-up error, and `displayUsage` should write to stderr. Seen with `--replaygain=rubbish`; the plugin never sends a bad value | `foxLyrionDSP.go`, `LyrionDSPSettings.go` | no slice yet |
 | [ ] | `foxAudioDecoder` and `foxWavReader` tests do not compile; `TestPEQConvolveVsImpulse` panics | foxAudioLib | no slice yet |
 
 ### Baseline: Pi 3B, 192 kHz with a FIR
