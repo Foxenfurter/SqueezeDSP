@@ -1,189 +1,6 @@
 /*-------------------------------
-Graph Controls for PEQ
+Fox's response plotter for the PEQ graph (drawn by sqdsp_live.js).
 -------------------------------*/
-
-// Apply the theme class to our containers
-function applyThemeClass(theme) {
-    const graphContainer = document.getElementById('peqGraphContainer');
-    if (graphContainer) {
-        graphContainer.className = ''; // Clear existing
-        graphContainer.classList.add(theme);
-        console.log('Applied theme class:', theme, 'to graph container');
-    }
-}
-
-// Simple function to call from onchange events
-function updateFilterGraphFromControl(controlElement) {
-    try {
-        // Extract filter index from control ID
-        const id = controlElement.id;
-        const match = id.match(/Filters\.(\d+)\./);
-        if (match) {
-            const filterIndex = parseInt(match[1]);
-            
-            // Set this as the current filter
-            currentFilterIndex = filterIndex;
-            
-            // Update graph immediately
-            updatePEQGraph();
-        }
-    } catch (error) {
-        console.error('Error updating graph from control:', error);
-    }
-}
-// Initialize graph on page load
-// Initialize the graph when the page loads
-function initializePEQGraph() {
-    console.log('Initializing PEQ Graph...');
-    
-    // Wait for SqueezeDSPData to be fully loaded
-    if (typeof SqueezeDSPData !== 'undefined' && SqueezeDSPData.Client && SqueezeDSPData.Client.Filters) {
-        console.log('SqueezeDSPData loaded, updating graph...');
-        
-        // Auto-select first filter if none is selected
-        if (currentFilterIndex === null && SqueezeDSPData.Client.Filters.length > 0) {
-            currentFilterIndex = 0;
-            console.log('Auto-selected filter index:', currentFilterIndex);
-        }
-        
-        updatePEQGraph();
-    } else {
-        // Retry after a short delay
-        console.log('SqueezeDSPData not ready, retrying...');
-        setTimeout(initializePEQGraph, 100);
-    }
-}
-
-
-
-function updatePEQGraph() {
-    const graphElement = document.getElementById('peqGraph');
-    if (!graphElement) {
-        console.error('peqGraph element not found');
-        return;
-    }
-    
-    try {
-		
-        console.log('Updating PEQ Graph...');
-        
-        const loudnessEnabled = SqueezeDSPData.Client.Loudness && SqueezeDSPData.Client.Loudness.enabled == 1;
-        const hasPEQFilters = SqueezeDSPData.Client.Filters && SqueezeDSPData.Client.Filters.length > 0;
-        const listeningLevel = SqueezeDSPData.Client.Loudness?.listening_level || 82.5;
-        
-        // Get container dimensions
-		const graphDiv = document.getElementById('peqGraph');
-		const container = document.getElementById('peqGraphContainer');
-		let containerWidth = graphDiv.clientWidth || container?.clientWidth || 0;
-		let containerHeight = graphDiv.clientHeight || container?.clientHeight || 0;
-
-        // If layout hasn't settled yet, defer one frame
-        if (containerWidth === 0 || containerHeight === 0) {
-            requestAnimationFrame(() => updatePEQGraph());
-            return;
-        }
-        
-        const plotter = new FrequencyResponsePlotter(containerWidth, containerHeight);
-        const responses = [];
-        const labels = [];
-        
-        let loudnessResult = null;
-        
-        // Generate loudness response if enabled
-        if (loudnessEnabled) {
-            loudnessResult = generateLoudnessCoefficients(listeningLevel);
-            
-            if (loudnessResult && loudnessResult.coefficients.length > 0) {
-                const loudnessResponse = plotter.calculateCombinedResponse(
-                    loudnessResult.coefficients.map(c => c.coefficients),
-                    48000
-                );
-                responses.push(loudnessResponse);
-                labels.push('Loudness');
-            }
-        }
-        
-        // Generate PEQ responses
-        if (hasPEQFilters) {
-            const peqResult = SqueezeDSPHelper.generateFromAllFilters(SqueezeDSPData, 48000);
-            
-            if (peqResult.coefficients.length > 0) {
-                const peqResponse = plotter.calculateCombinedResponse(
-                    peqResult.coefficients.map(c => c.coefficients),
-                    48000
-                );
-                responses.push(peqResponse);
-                labels.push('All Bands');
-                
-                // Show individual band if one is selected
-                if (currentFilterIndex !== null && 
-                    currentFilterIndex >= 0 && 
-                    currentFilterIndex < SqueezeDSPData.Client.Filters.length) {
-                    
-                    try {
-                        const singleResult = SqueezeDSPHelper.generateFromFilterIndex(
-                            SqueezeDSPData, 
-                            currentFilterIndex, 
-                            48000
-                        );
-                        
-                        const singleResponse = plotter.calculateFrequencyResponse(
-                            singleResult.coefficients,
-                            48000
-                        );
-                        
-                        responses.push(singleResponse);
-                        labels.push(`Band ${currentFilterIndex + 1}`);
-                    } catch (error) {
-                        console.warn('Could not generate single filter response:', error);
-                    }
-                }
-                
-                // Generate combined response if both loudness and PEQ are enabled
-                if (loudnessEnabled && loudnessResult && loudnessResult.coefficients.length > 0) {
-                    const allCoefficients = [
-                        ...loudnessResult.coefficients.map(c => c.coefficients),
-                        ...peqResult.coefficients.map(c => c.coefficients)
-                    ];
-                    const combinedResponse = plotter.calculateCombinedResponse(allCoefficients, 48000);
-                    responses.push(combinedResponse);
-                    labels.push('Everything');
-                }
-            }
-        }
-        
-        // Update the graph
-        if (responses.length > 0) {
-            const svg = plotter.generateSVGPlot(responses, labels, '');
-            graphElement.innerHTML = svg;
-        } else {
-            graphElement.innerHTML = `<div style="color: inherit; text-align: center; padding: 50px;">No active filters - Enable Loudness or add PEQ filters</div>`;
-        }
-        
-    } catch (error) {
-        console.error('Error in updatePEQGraph:', error);
-        graphElement.innerHTML = `<div style="color: inherit; text-align: center; padding: 50px;">Graph Error: ${error.message}<br><small>Check console for details</small></div>`;
-    }
-}
-
-// Update the display logic
-function shouldShowGraph() {
-    // Check if loudness is enabled (note: enabled is 0/1, not boolean)
-    const loudnessEnabled = SqueezeDSPData.Client.Loudness && SqueezeDSPData.Client.Loudness.enabled == 1;
-    const hasPEQFilters = SqueezeDSPData.Client.Filters && SqueezeDSPData.Client.Filters.length > 0;
-    
-    return loudnessEnabled || hasPEQFilters;
-}
-
-// Update graph container visibility
-function updateGraphVisibility() {
-    const graphContainer = document.getElementById('peqGraphContainer');
-    if (graphContainer) {
-        graphContainer.style.display = shouldShowGraph() ? 'block' : 'none';
-    }
-}
-
-
 
 // Frequency Response Plotter for FoxPEQ filters - Fixed label sizing and improved legend
 // Frequency Response Plotter with theme support
@@ -391,24 +208,12 @@ class FrequencyResponsePlotter {
         svg += `</svg>`;
         return svg;
     }
-// Add this function to detect Material UI
+// whether the page is inside Material
 	detectMaterialUI() {
     const materialLink = document.querySelector('link[href*="/material/"]');
 	return materialLink !== null;
 	}
 
-    detectMaterialUI_old() {
-        // Check if we're in Material UI mode
-        // You can implement this based on your application
-        // For now, let's check for common Material UI indicators
-        const hasMaterialIcons = document.querySelector('link[href*="material-icons"]') !== null;
-        const hasMaterialComponents = document.querySelector('.mdc-') !== null;
-        const bodyClasses = document.body.className;
-        
-        return hasMaterialIcons || hasMaterialComponents || 
-               bodyClasses.includes('material') || bodyClasses.includes('mdc') ||
-               bodyClasses.includes('material-ui');
-    }
     /**
      * Generate grid lines with theme colors
      */
@@ -476,7 +281,6 @@ class FrequencyResponsePlotter {
                 grid += `<text x="${x}" y="${axisBottom + yOffset}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${tickFontSize}" fill="${this.textColor}">${label}</text>`;
             }
         });
-        // Add this at the end of _generateGrid (temporarily):
 
         return grid;
     }

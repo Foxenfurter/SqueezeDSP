@@ -119,7 +119,6 @@ our (
     $thistag,            # Plugin tag
     $myconfigrevision,   # Config revision
     $binversion,          # Binary version
-	$cacheBust,          # Cache busting token
 	$gainLog          # gain logger
 );
 
@@ -152,13 +151,14 @@ $doneJiveInit = 0;
 # ======== END: VARIABLE DECLARATIONS ========
 
 # Load submodules
-use Plugins::SqueezeDSP::Settings;
 use Plugins::SqueezeDSP::TemplateConfig;
 use Plugins::SqueezeDSP::Configuration;
 use Plugins::SqueezeDSP::UI_Functions;
 use Plugins::SqueezeDSP::Utils;
 use Plugins::SqueezeDSP::Binary;
 use Plugins::SqueezeDSP::Gapless;
+use Plugins::SqueezeDSP::Status;
+use Plugins::SqueezeDSP::Page;
 
 sub initPlugin {
     my $class = shift;
@@ -207,11 +207,15 @@ sub initPlugin {
     Slim::Control::Request::addDispatch([$thistag . '.importwav'], [1, 1, 1, \&Plugins::SqueezeDSP::UI_Functions::importwavCommand]);
 	Slim::Control::Request::addDispatch([ $thistag . '.deletepreset' ], [ 1, 1, 1, \&Plugins::SqueezeDSP::UI_Functions::deletepresetCommand ]);
     Slim::Control::Request::addDispatch([$thistag . '.clearlog'], [1, 1, 0, \&Plugins::SqueezeDSP::UI_Functions::clearlogCommand]);
+    Slim::Control::Request::addDispatch([$thistag . '.debuglog'], [0, 1, 1, \&Plugins::SqueezeDSP::UI_Functions::debuglogCommand]);
+    Slim::Control::Request::addDispatch([$thistag . '.status'], [1, 1, 0, \&Plugins::SqueezeDSP::Status::statusQuery]);
 
-    # Hands each track's ReplayGain to the engine, and tells it what plays before and after the track
+    # Hands each track's ReplayGain to the engine, tells it what plays before and after the track, and notes what the
+    # stream goes through for the settings page
     Plugins::SqueezeDSP::Utils::installStreamStartHook(
         ReplayGain => \&Plugins::SqueezeDSP::Utils::addReplayGain,
         Gapless    => \&Plugins::SqueezeDSP::Gapless::streamStart,
+        Status     => \&Plugins::SqueezeDSP::Status::streamStart,
     );
     Plugins::SqueezeDSP::Gapless::init();
 
@@ -231,15 +235,33 @@ sub initPlugin {
 	# add this for gain logging
 	#Slim::Control::Request::subscribe(\&_trackChanged, [['playlist'],['newsong']]);
 
-	# will clear cache on server start, so changing js files works
-	$cacheBust = time();
-
 }
 
-sub shutdown {
-    Slim::Control::Request::unsubscribe(\&clientEvent);
-	#gain logging
-	Slim::Control::Request::unsubscribe(\&_trackChanged);  # add this
+# Adds the settings page to each player's menu in Material. Locked, as an unlocked entry would also show in the menus of
+# streaming albums and tracks
+my $inMaterial;
+sub postinitPlugin {
+    return if $inMaterial;    # Material would list it twice
+    my $register = Plugins::MaterialSkin::Plugin->can('registerCustomAction') or return;
+    my $name = Slim::Utils::Strings::string('PLUGIN_SQUEEZEDSP_SHORTNAME');
+    eval {
+        $register->('allplayers', {
+            title   => $name,
+            toolbar => { title => "$name \x{2022} \$NAME" },
+            iframe  => 'plugins/SqueezeDSP/index.html?player=$ID',
+            icon    => 'equalizer',
+            locked  => 1,
+        });
+        $inMaterial = 1;
+    };
+    $log->warn("Could not add the settings page to Material's player menu: $@") if $@;
+}
+
+sub shutdownPlugin {
+    Slim::Control::Request::unsubscribe(\&clientEventNew);
+    Slim::Control::Request::unsubscribe(\&clientEventReconnect);
+    Slim::Control::Request::unsubscribe(\&syncEvent);
+    Plugins::SqueezeDSP::Gapless::shutdown();
 }
 
 
@@ -270,6 +292,7 @@ sub syncEvent {
 sub webPages {
     my $class = shift;
     if (Slim::Utils::PluginManager->isEnabled("Plugins::SqueezeDSP::Plugin")) {
+        Plugins::SqueezeDSP::Page::init($revision);
         Slim::Web::Pages->addPageFunction("plugins/SqueezeDSP/index.html", \&handleWebIndex);
         Slim::Web::Pages->addPageLinks("plugins", { $class->getDisplayName => 'plugins/SqueezeDSP/index.html' });
     } else {
@@ -280,9 +303,10 @@ sub webPages {
 
 
 sub handleWebIndex {
-    my ($client, $params) = @_;
-    $params->{cacheBust} = $cacheBust;
-    return Slim::Web::HTTP::filltemplatefile('plugins/SqueezeDSP/index.html', $params) if $client;
+    my ($client, $params, undef, undef, $response) = @_;
+    $response->header('Cache-Control' => 'no-cache, no-store, must-revalidate') if $response;
+    my $body = Plugins::SqueezeDSP::Page::body();
+    return \$body;
 }
 
 

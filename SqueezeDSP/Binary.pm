@@ -1,8 +1,12 @@
 package Plugins::SqueezeDSP::Binary;
 use strict;
 use File::Copy;
+use Slim::Utils::Prefs;
 use File::Spec::Functions qw(:ALL);
 #use Plugins::SqueezeDSP::Plugin qw($log $thisapp $pluginDataDir $pluginSettingsDataDir $pluginImpulsesDataDir $pluginMatrixDataDir $pluginTempDataDir);
+
+# The engine's own config, where it reads "debug" as each stream starts
+my $appConfigPath;
 
 sub binaries {
     my $os = Slim::Utils::OSDetect::details();
@@ -70,6 +74,12 @@ sub setup_binary {
         housekeeping();
     }
     my $appConfig = catdir(Slim::Utils::PluginManager->allPlugins->{$Plugins::SqueezeDSP::Plugin::thisapp}->{'basedir'}, 'Bin', "/", 'SqueezeDSP_config.json');
+    $appConfigPath = $appConfig;
+    # A plugin update brings a new config file, so the switch is kept as a pref. The first time, it takes what the file
+    # holds, so a debug log turned on by hand stays on
+    my $current = Plugins::SqueezeDSP::Utils::LoadJSONFile($appConfig) || {};
+    preferences('plugin.squeezedsp')->init({ debug => lc( $current->{settings}->{debug} // '' ) eq 'true' ? 1 : 0 });
+    setDebug( debugOn() );
     amendPluginConfig($appConfig, 'pluginDataFolder', $Plugins::SqueezeDSP::Plugin::pluginDataDir);
     amendPluginConfig($appConfig, 'settingsDataFolder', $Plugins::SqueezeDSP::Plugin::pluginSettingsDataDir);
     amendPluginConfig($appConfig, 'impulseDataFolder', $Plugins::SqueezeDSP::Plugin::pluginImpulsesDataDir);
@@ -100,6 +110,17 @@ sub housekeeping {
     unlink glob catdir($Plugins::SqueezeDSP::Plugin::pluginTempDataDir, "/", '*.wav');
 	unlink glob catdir($Plugins::SqueezeDSP::Plugin::pluginTempDataDir, "/", '*.gob');
     unlink grep { !/\current.json/ } glob catdir($Plugins::SqueezeDSP::Plugin::pluginTempDataDir, "/", '*.json');
+}
+
+# The engine's debug log, for every player, from the next stream on
+sub debugOn {
+    return preferences('plugin.squeezedsp')->get('debug') ? 1 : 0;
+}
+
+sub setDebug {
+    my $on = shift() ? 1 : 0;
+    preferences('plugin.squeezedsp')->set( 'debug', $on );
+    amendPluginConfig( $appConfigPath, 'debug', $on ? 'true' : 'false' ) if defined $appConfigPath;
 }
 
 sub amendPluginConfig {
