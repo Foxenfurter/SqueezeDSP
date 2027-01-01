@@ -526,7 +526,7 @@ Our own addition, not from the fork, so there is no diff.
 - **Status:** done on 2027-01-01.
 - **Change:** LMS shows no gain when its own ReplayGain is off. `_showGain` stores what the engine applies, after LMS has sent its own gain to the player, so the player never gets ours as well. `_pickGain` must stay the same as the Go `pickReplayGain`, which uses the fixed gain for an album without an album gain.
 - **Limit:** LMS's `status` query reports the track's own tag where there is one, so a player screen or app that uses it can show the tag and not the peak-limited gain.
-- **Checked:** the 31 cases of the engine's `replayGain_test.go`. In a test LMS, the stored gain equals the level change in the engine's log for track, smart and fixed gains, and with ReplayGain off none is stored. Album order and Spotify are covered by the cases only.
+- **Checked:** the 31 cases of the engine's `replayGain_test.go`. In a test LMS, the stored gain equals the level change in the engine's log for track, smart and fixed gains, and with ReplayGain off none is stored. Album gain is checked live with Qobuz. The Spotify gain is checked with stand-ins for Spotty and SpotOn, whose plugins report a gain of 0 when LMS's ReplayGain is off: that no longer hides ours, and SpotOn's `spoton://` tracks now get the Spotify gain.
 
 ### Settings page
 

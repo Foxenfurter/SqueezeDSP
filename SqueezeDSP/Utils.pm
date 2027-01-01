@@ -219,10 +219,11 @@ sub addReplayGain {
     return $command;
 }
 
-# Shows the gain the engine applies in Now Playing. LMS leaves it empty when its own ReplayGain is off
+# Shows the gain the engine applies in Now Playing. LMS leaves it empty when its own ReplayGain is off, or at 0 for a
+# streaming service whose plugin answers for it, such as Spotty and SpotOn
 sub _showGain {
     my ($song, $settings, $gains) = @_;
-    return if defined $song->replayGain();
+    return if $song->replayGain();
     $song->replayGain(sprintf('%.2f', _pickGain($settings, $gains)) + 0);
 }
 
@@ -263,7 +264,7 @@ sub _trackGains {
     my ($client, $song) = @_;
     my $track = $song->currentTrack() or return;
     my $url   = $track->url;
-    return { spotify => 1 } if $url =~ m{^spotify://};
+    return { spotify => 1 } if $url =~ m{^(?:spotify|spoton)://};    # Spotty, SpotOn
 
     my $data = _getTrackGainDataFromTrack($client, $track, $url);
 
