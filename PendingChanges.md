@@ -235,6 +235,7 @@ Found by reading the code while comparing it with the fork; not reproduced in LM
 | [x] | AAC stored at 24 kHz or under plays at half speed (reported by the fork) | `TemplateConfig.pm` | P2 |
 | [x] | An empty fixed gain makes the engine drop all ReplayGain settings (reported by the fork) | `sqdsp_peq_ctl.js` | P5 |
 | [x] | Plugin clean-up never runs: LMS calls `shutdownPlugin`, not `shutdown` | `Plugin.pm` | P7 |
+| [x] | Spotty is silent with the DSP on: it writes its login folder into LMS's rules, where ours no longer are since `0a601e5` | `Configuration.pm` | P3 |
 | [x] | With ReplayGain on and a filter loaded, the level rises with the sample rate | `foxConvolverPartition.go` | E1 |
 | [x] | `--trackURL=` is lower-cased; harmless today, but it would stop gapless matching | `LyrionDSPSettings.go` | G1 |
 | [x] | The end of the filter's decay is cut off when no track follows | `LyrionDSPProcessAudio.go` | G1 |

@@ -235,6 +235,7 @@ sub installRuleHook {
             $table->{$profile}        = $_ourRules{$profile};
             $capabilities->{$profile} = $capabilities->{ _ownName($profile) };
         }
+        _fillSpottyRule($client) if $type eq 'spt' && @lent;
         my ( $transcoder, $error ) = eval { $origGetConvert->( $song, $type, $streamModes, [ @{ $need || [] } ], $want, $format, $rateOverride ) };
         my $failed = $@;
         delete @$table{ @lent };
@@ -253,6 +254,15 @@ sub installRuleHook {
 
         return wantarray ? ( $transcoder, $error ) : $transcoder;
     };
+}
+
+# Spotty writes its login folder, program name and options into the spt rules in LMS's table before each track. Ours are
+# not there then, so have it do so again while they are. Without its login, Spotty sends no audio
+sub _fillSpottyRule {
+    my $client = shift;
+    return unless Plugins::Spotty::Plugin->can('updateTranscodingTable');
+    eval { Plugins::Spotty::Plugin->updateTranscodingTable($client); 1 }
+        or $Plugins::SqueezeDSP::Plugin::log->warn("Spotty could not fill in our rule, its tracks may be silent: $@");
 }
 
 # LMS can unpack some remote streams, such as mp4 to aac, and asks again with that format if it gets no rule
