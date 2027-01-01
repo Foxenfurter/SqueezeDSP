@@ -235,6 +235,11 @@ sub saveallCommand {
     my $myJSONFile = Plugins::SqueezeDSP::Utils::getPrefFile($client);
     Plugins::SqueezeDSP::Utils::debug("Saving settings to: $myJSONFile");
     Plugins::SqueezeDSP::Utils::debug("JSON length: " . length($json));
+    # A page opened before an update sends no Environment, so keep the player's own
+    if ($client && ref $data eq 'HASH' && !$data->{Environment}) {
+        my $environment = Plugins::SqueezeDSP::Utils::getEnvironment($client);
+        $data->{Environment} = $environment if $environment;
+    }
     my $wasOn = $client && ( delete $_wasOnBeforePreset{ $client->id } || Plugins::SqueezeDSP::Configuration::isOn($client) );
     Plugins::SqueezeDSP::Utils::SaveJSONFile($data, $myJSONFile);
 
@@ -353,6 +358,7 @@ sub readClientSettings {
     my $myJSONFile = Plugins::SqueezeDSP::Utils::getPrefFile($client);
     Plugins::SqueezeDSP::Utils::debug("Reading preset file: $myJSONFile");
     $request->addResult('debug_log', Plugins::SqueezeDSP::Binary::debugOn());
+    $request->addResult('output', Plugins::SqueezeDSP::Output::capabilities($client));
 
     if (open(my $fh, '<', $myJSONFile)) {
         Plugins::SqueezeDSP::Utils::debugOnce("settings:$myJSONFile");
@@ -387,6 +393,7 @@ sub readPresetSettings {
     Plugins::SqueezeDSP::Utils::debug("Copying preset: $presetFileName to $myJSONFile");
     
     $_wasOnBeforePreset{ $client->id } = 1 if Plugins::SqueezeDSP::Configuration::isOn($client);
+    my $environment = Plugins::SqueezeDSP::Utils::getEnvironment($client);
     unless (copy($presetFileName, $myJSONFile)) {
         my $error = "Copy failed: $presetFileName → $myJSONFile: $!";
         Plugins::SqueezeDSP::Utils::debug("ERROR: $error");
@@ -410,6 +417,9 @@ sub readPresetSettings {
         $settings->{Client}->{Name} = $client->name;
         $settings->{Client}->{ID} = $client->id;
         $settings->{PresetName} = $presetName;
+        # The output is this player's own, whichever player the preset was saved on
+        delete $settings->{Environment};
+        $settings->{Environment} = $environment if $environment;
         # Write the updated settings back to the file
         if (open(my $fh_out, '>', $myJSONFile)) {
             my $updatedJsonContent = encode_json($settings);

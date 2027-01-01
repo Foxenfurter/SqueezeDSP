@@ -158,6 +158,7 @@ use Plugins::SqueezeDSP::Utils;
 use Plugins::SqueezeDSP::Binary;
 use Plugins::SqueezeDSP::Gapless;
 use Plugins::SqueezeDSP::Status;
+use Plugins::SqueezeDSP::Output;
 use Plugins::SqueezeDSP::Page;
 
 sub initPlugin {
@@ -210,13 +211,15 @@ sub initPlugin {
     Slim::Control::Request::addDispatch([$thistag . '.debuglog'], [0, 1, 1, \&Plugins::SqueezeDSP::UI_Functions::debuglogCommand]);
     Slim::Control::Request::addDispatch([$thistag . '.status'], [1, 1, 0, \&Plugins::SqueezeDSP::Status::statusQuery]);
 
-    # Hands each track's ReplayGain to the engine, tells it what plays before and after the track, and notes what the
+    # Sets the depth and highest rate, hands each track's ReplayGain to the engine, tells it what plays before and after the track, and notes what the
     # stream goes through for the settings page
     Plugins::SqueezeDSP::Utils::installStreamStartHook(
+        Output     => \&Plugins::SqueezeDSP::Output::streamStart,
         ReplayGain => \&Plugins::SqueezeDSP::Utils::addReplayGain,
         Gapless    => \&Plugins::SqueezeDSP::Gapless::streamStart,
         Status     => \&Plugins::SqueezeDSP::Status::streamStart,
     );
+    Plugins::SqueezeDSP::Output::installAnnounceHook();
     Plugins::SqueezeDSP::Gapless::init();
 
 

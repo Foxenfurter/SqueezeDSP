@@ -6,10 +6,12 @@ package Plugins::SqueezeDSP::TemplateConfig;
 
 sub get_config_revision
 {
-	my $configrevision = "0.2.09";
+	my $configrevision = "0.2.10";
 	return $configrevision;
 }
 
+# 0.2.10 Every format that a player takes has its rules: FLAC, WAV or PCM, and MP3. Output.pm puts the chosen depth and highest rate
+#        into the command as a stream starts. Added PCM for players that do not take WAV
 # 0.2.09 soc, sof and smp raw PCM goes straight to the convolver, as it now reads 32 bit whole numbers. Needs an engine built with foxAudioLib 5cf736f or later
 # 0.2.08 mp3 is resampled where the player needs it
 # 0.2.07 Added son for SpotOn plugin: the Ogg it otherwise passes straight to the player. SpotOn does the seeking
@@ -203,7 +205,16 @@ EOF1
 }
 
 
-sub template_WAV16
+# The WAV rules with no header, for players that list pcm but not wav
+sub template_PCM
+{
+	my $rules = template_WAV();
+	$rules =~ s/^(\w+) wav /$1 pcm /mg;
+	$rules =~ s/--formatout=WAV/--formatout=PCM/g;
+	return $rules;
+}
+
+sub template_WAV
 {
 	return <<'EOF1';
 
@@ -355,7 +366,7 @@ EOF1
 }
 
 
-sub template_FLAC24
+sub template_FLAC
 {
 	return <<'EOF1';
 
