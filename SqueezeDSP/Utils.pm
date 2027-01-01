@@ -150,13 +150,16 @@ sub SaveJSONFile {
 # engine asking LMS for it. On Windows LMS can be blocked waiting for the engine's first output,
 # so a query from the engine would time out and the track would get the fixed gain.
 
-# Wraps LMS's tokenizeConvertCommand2, which builds the command for every transcoded stream.
+# Wraps LMS's tokenizeConvertCommand2, which builds the command for every transcoded stream. As each
+# of our streams starts, calls the given subs in turn with the transcoder and the command. One that
+# returns a command replaces it.
 my $origTokenize;
-sub installReplayGainHook {
+sub installStreamStartHook {
+    my @features = @_; # name => sub, ...
     return if $origTokenize;
     $origTokenize = Slim::Player::TranscodingHelper->can('tokenizeConvertCommand2');
     unless ($origTokenize) {
-        $Plugins::SqueezeDSP::Plugin::log->error("tokenizeConvertCommand2 not found, ReplayGain will use the fixed gain");
+        $Plugins::SqueezeDSP::Plugin::log->error("tokenizeConvertCommand2 not found, ReplayGain will use the fixed gain and gapless playback may not be exact");
         return;
     }
     no strict 'refs';
@@ -164,19 +167,23 @@ sub installReplayGainHook {
     *{'Slim::Player::TranscodingHelper::tokenizeConvertCommand2'} = sub {
         my $transcoder = $_[0];
         my $command    = $origTokenize->(@_);
-        # never let a ReplayGain problem stop playback, the engine falls back to the fixed gain
-        my $withGain = eval { _addReplayGain($transcoder, $command) };
-        $Plugins::SqueezeDSP::Plugin::log->warn("ReplayGain lookup failed: $@") if $@;
-        return $withGain // $command;
+        return $command unless defined $command
+            && index($transcoder->{command} // '', '[' . $Plugins::SqueezeDSP::Plugin::convolver . ']') >= 0;
+
+        for (my $i = 0; $i < @features; $i += 2) {
+            my ($name, $call) = @features[$i, $i + 1];
+            # never let a problem here stop playback, the engine can do without any of them
+            my $changed = eval { $call->($transcoder, $command) };
+            $Plugins::SqueezeDSP::Plugin::log->warn("$name failed at stream start: $@") if $@;
+            $command = $changed if defined $changed;
+        }
+        return $command;
     };
 }
 
 # Returns the command with --replaygain added for the engine, or undef to leave it as it is.
-sub _addReplayGain {
+sub addReplayGain {
     my ($transcoder, $command) = @_;
-    return unless defined $command;
-    return unless index($transcoder->{command} // '', '[' . $Plugins::SqueezeDSP::Plugin::convolver . ']') >= 0;
-
     my $client = Slim::Player::Client::getClient($transcoder->{clientid}) or return;
     my $config = LoadJSONFile(getPrefFile($client)) or return;
     my $replayGain = $config->{Client}->{ReplayGain};
