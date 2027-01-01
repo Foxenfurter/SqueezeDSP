@@ -189,7 +189,7 @@ Also check that:
 
 ## Bring over the remaining changes from Simon Arnold's fork
 
-**Status:** in progress. P0 to P5 and E3 are done. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
+**Status:** in progress. P0 to P5, E1 and E3 are done. G1 and G2 are written and pass their tests, but have not been played in LMS. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
 
 **Live checks so far:** one Windows player with C-3PO installed. Synced players and the Pi are not tested. On the Pi, check that LMS can write to the plugin folder, as the conf is now replaced and not edited in place.
 
@@ -213,7 +213,7 @@ Paths starting `SqueezeDSP/` are in this repo. `foxAudioLib/` and `foxLyrionDSP/
 
 - **Port by hand, do not `git apply`.** The fork's commits are large and the local code has moved on. Take only what the slice names.
 - **Names differ:** the fork's `gipsyUpsampler` is `foxStreamResampler` here, `ap.Upsampler` is `ap.Resampler`, `gipsyGains.go` is `trackGains.go`.
-- **Version numbers to raise:** `get_config_revision` (now 0.2.09) when a rule changes, `savedFilterVersion` (now -3) when a saved filter value changes meaning, `CACHE_VERSION` (now 7) when the track-to-track state changes.
+- **Version numbers to raise:** `get_config_revision` (now 0.2.09) when a rule changes, `savedFilterVersion` (now -4) when a saved filter value changes meaning, `CACHE_VERSION` (now 8) when the track-to-track state changes.
 - **Engine and plugin ship together.** The engine rejects options it does not know, so rebuild with `Build-All.bat` and copy to `SqueezeDSP/Bin` whenever a slice adds one.
 - **Use the named tests, not `go test ./...`.** Before any of this work, `foxAudioDecoder` and `foxWavReader` tests do not compile and `TestPEQConvolveVsImpulse` panics.
 - **Perl:** `perl -c` passes for `TemplateConfig.pm` anywhere. Modules that load LMS code need LMS: restart it and check `server.log` for errors.
@@ -240,7 +240,7 @@ Found by reading the code while comparing it with the fork; not reproduced in LM
 | [x] | AAC stored at 24 kHz or under plays at half speed (reported by the fork) | `TemplateConfig.pm` | P2 |
 | [x] | An empty fixed gain makes the engine drop all ReplayGain settings (reported by the fork) | `sqdsp_peq_ctl.js` | P5 |
 | [ ] | Plugin clean-up never runs: LMS calls `shutdownPlugin`, not `shutdown` | `Plugin.pm` | P7 |
-| [ ] | With ReplayGain on and a filter loaded, the level rises with the sample rate | `foxConvolverPartition.go` | E1 |
+| [x] | With ReplayGain on and a filter loaded, the level rises with the sample rate | `foxConvolverPartition.go` | E1 |
 | [ ] | `--trackURL=` is lower-cased; harmless today, but it would stop gapless matching | `LyrionDSPSettings.go` | G1 |
 | [ ] | The end of the filter's decay is cut off when no track follows | `LyrionDSPProcessAudio.go` | G1 |
 | [ ] | At a gapless join, the last track's decay plays at the next track's gain | `LyrionDSPProcessAudio.go` | G2 |
@@ -443,7 +443,7 @@ Our own addition, not from the fork, so there is no diff.
 
 ### Engine slices
 
-#### [ ] E1. ReplayGain level measured over the audio band
+#### [x] E1. ReplayGain level measured over the audio band
 
 - **Files:** `foxAudioLib/foxConvolverPartition/foxConvolverPartition.go`, `foxAudioLib/foxConvolverPartition/rmsgain_test.go` (new)
 - **Diff:**
@@ -453,7 +453,8 @@ Our own addition, not from the fork, so there is no diff.
   ```
 - **Depends on:** P0
 - **Change:** `RMSGainInBand` measures 20 Hz to 20 kHz. Today the filter's average includes everything up to Nyquist, so with ReplayGain on, the level rises with the sample rate. Raise `savedFilterVersion`.
-- **Cost:** one extra FFT per channel, only when a filter is built. Nothing per block.
+- **Status:** done. With the same filter at -3 dB, the program shipped before this plays 2.2 dB louder at 192 kHz than at 44.1 kHz. The new one logs `convolverRMSGain` 0.5459 at 44.1, 96 and 192 kHz. Saved filters are rebuilt once.
+- **Cost:** one extra FFT per channel, only when a filter is built: 3.2 ms and 3.2 MB for 50,865 samples at 192 kHz on the PC, not measured on the Pi. Nothing per block.
 - **Verify:** `go test -run RMSGain ./foxConvolverPartition/`. Play one track at 96 and 192 kHz with the same FIR and ReplayGain on: `convolverRMSGain` in the log matches.
 
 #### [x] E3. Read 32-bit whole-number audio, drop sox from the SpotOn rules
@@ -509,6 +510,8 @@ Our own addition, not from the fork, so there is no diff.
   git diff --ignore-space-at-eol a11e1c9:LyrionDSPSettings/LyrionDSPSettings.go 9c9ab1d:engine/foxLyrionDSP/LyrionDSPSettings/LyrionDSPSettings.go
   ```
 - **Depends on:** P0
+- **Status:** written, not played in LMS yet. In tests that run whole tracks through the engine, three gapless tracks match one long track, resampled or not. The Windows program also gives identical FLAC output. `Gapless.pm` was tested with stand-ins for the LMS modules.
+- **Different from the fork:** player ids with dots (IP addresses) also find their note; the old note is removed first, so a failure never leaves a wrong one; the resampler is emptied with its own `Flush`. Tracks at different source rates that go out at the same rate are joined too.
 - **Change:** the plugin writes a small file per player saying whether this track continues the last one and what follows. The engine uses the saved state only when it does, and otherwise plays each filter out to its end, which is cut off today. Skip everything to do with DSD.
   - From the settings diff take only `raw`. `--trackURL=` is lower-cased today, so the previous track would never match.
   - Turn `installReplayGainHook` into one stream-start hook that calls each feature in turn. N1, U1 and X1 join it, so LMS is wrapped only once.
@@ -525,6 +528,8 @@ Our own addition, not from the fork, so there is no diff.
   git diff 0c2dcd0^ 0c2dcd0 -- engine/foxAudioLib/foxConvolverPartition/junction_test.go
   ```
 - **Depends on:** G1
+- **Status:** written, not played in LMS yet. In the tests each track and its decay match the track played alone at its own gain, including 96 to 192 kHz on a 48 kHz player. With `joinGain` turned off the same tests fail.
+- **Different from the fork:** there is no silence between tracks when the source rate changes. `restoreResampler` sends the last track's final samples first, and its filter decay carries on under the next track. There is no separate `playOutLast`.
 - **Change:** the last track's filter decay currently plays at the next track's ReplayGain. `joinGain` scales the carried state with `ScaleState`; `foxStreamResampler` already has `Scale`. The same commit has `playOutLast`, which finishes the last track properly when the source rate changes. Leave out its `length.go` part until X1.
 - **Cost:** one pass over the saved state at the start, only when the gain differs.
 - **Verify:** `go test -run JoinGain ./foxConvolverPartition/` and `go test -run Join ./LyrionDSPProcessAudio/`. Play a playlist with very different track gains and a long FIR, and one mixing 44.1 and 96 kHz.
