@@ -65,31 +65,6 @@ sub newConfigPath {
     return;
 }
 
-sub _inspectProfile {
-    my $profile = shift;
-    my $inputtype;
-    my $outputtype;
-    my $clienttype;
-    my $clientid;
-    if($profile =~ /^(\S+)\-+(\S+)\-+(\S+)\-+(\S+)$/) {
-        $inputtype  = $1;
-        $outputtype = $2;
-        $clienttype = $3;
-        $clientid   = lc($4);
-        return ($inputtype, $outputtype, $clienttype, $clientid);
-    }
-    return (undef, undef, undef, undef);
-}
-
-sub _getEnabledPlayers {
-    my @clientList = Slim::Player::Client::clients();
-    my %enabled = ();
-    for my $client (@clientList) {
-        $enabled{$client->id()} = 1;
-    }
-    return \%enabled;
-}
-
 sub getPrefFile {
     my $client = shift;
     my $settingsDir = $Plugins::SqueezeDSP::Plugin::pluginSettingsDataDir;

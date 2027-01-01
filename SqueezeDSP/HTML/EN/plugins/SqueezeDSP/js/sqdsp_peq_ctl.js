@@ -386,14 +386,31 @@ function handleFilterTypeChange(radio, bandIndex) {
     reStyleElement('btn_Apply', 'button-blue', 'button-amber');
 }
 
-function valInputDecimal(myElement) {    
-    var val = parseFloat(myElement.value),
-        min = parseFloat(myElement.min),
-        max = parseFloat(myElement.max);
+// Number from a box or a saved setting, NaN if there is none (Number('') would give 0).
+function readNumber(value) {
+    return (value === '' || value == null) ? NaN : Number(value);
+}
 
-    if (val > max) myElement.value = max;
-    if (val < min) myElement.value = min;
-    
+// Holds a number box to its range and step. Anything that is not a number puts back the saved value.
+// Returns false if there is nothing new to store.
+function holdNumberBox(el) {
+    const min = parseFloat(el.min), max = parseFloat(el.max);
+    const decimals = (el.step.split('.')[1] || '').length;
+    const hold = v => Number(Math.min(max, Math.max(min, v)).toFixed(decimals));
+
+    const entered = readNumber(el.value);
+    if (isFinite(entered)) {
+        el.value = hold(entered);
+        return true;
+    }
+    const saved = el.id.replace(/^val_/, '').split('.')
+        .reduce((obj, key) => (obj == null ? undefined : obj[key]), SqueezeDSPData.Client);
+    el.value = hold([saved, el.defaultValue, 0].map(readNumber).find(isFinite));
+    return false;
+}
+
+function valInputDecimal(myElement) {    
+    if (!holdNumberBox(myElement)) return;
     var myElementId = myElement.id;
     var mySliderId = myElementId.replace('val_', '');
     document.getElementById(mySliderId).value = myElement.value;
@@ -401,13 +418,7 @@ function valInputDecimal(myElement) {
 }
 
 function valInputLog(myElement) {
-    var val = parseFloat(myElement.value),
-        min = parseFloat(myElement.min),
-        max = parseFloat(myElement.max);
-
-    if (val > max) myElement.value = max;
-    if (val < min) myElement.value = min;
-    
+    if (!holdNumberBox(myElement)) return;
     var myElementId = myElement.id;
     var mySliderId = myElementId.replace('val_', '');
     document.getElementById(mySliderId).value = log2LinearMapper(myElement.value);
@@ -466,7 +477,8 @@ function convertValue(key, value) {
     const numericKeys = [
         'Frequency', 'Gain', 'Slope', 
         'delay', 'listening_level', 
-        'Preamp', 'Balance', 'Width'
+        'Preamp', 'Balance', 'Width',
+        'fixed_gain', 'spotify_gain', 'FIRStrength'
     ];
     
     if (numericKeys.includes(key)) {

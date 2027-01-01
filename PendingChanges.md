@@ -305,6 +305,10 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff 1487b51 0aa01d2 -- SqueezeDSP/Plugin.pm
   ```
 - **Depends on:** P0
+- **Status:** written and tested outside LMS on 2027-01-01, against LMS's own `TranscodingHelper.pm`; the check in LMS is still to do. Two additions:
+  - A player that is not connected during a rewrite is left out, and gets its rules when it connects. Before, it was written as a player without FLAC and stayed on MP3.
+  - `reloadOwnRules` replaces our rules in LMS's table. LMS only adds to it, so the old rules stayed first until a restart.
+- **Limit:** the WAV rules only reach players that list `wav`. A player listing `aif` or `pcm` but not FLAC gets MP3 through the DSP since P3: LMS would announce our 16-bit WAV at the track's own depth, so 24-bit tracks would play as noise.
 - **Change:** take only these parts:
   - Write to a temporary file, then rename it (`$_confWrites`).
   - Write a player listed twice only once (`@twice`).
@@ -321,6 +325,10 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff 1487b51 9c9ab1d -- SqueezeDSP/TemplateConfig.pm
   ```
 - **Depends on:** P0
+- **Status:** written on 2027-01-01 and tested outside LMS with test tones, LMS's Windows decoders and the engine; the check in LMS is still to do. `sls` is not tested. Also changed:
+  - HLS is now read as the 24-bit audio ffmpeg writes. It was read at the track's depth, so 16-bit streams played as noise.
+  - The WAV rules keep to the player's sample rate.
+- **Limits:** an HLS seek can land up to a segment early. A WAV or AIFF cue track starts in the right place but plays on to the end of the file, as the engine has no `--until`.
 - **Change:** in the MP3, WAV16 and FLAC24 templates:
   - AAC: `faad -f 1` and no raw PCM arguments, so the engine reads the real rate. AAC stored at 24 kHz or under plays at half speed today.
   - HLS: add the missing `$START$`; the rule claims to seek but ignores the position.
@@ -337,6 +345,14 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff 1487b51 0aa01d2 -- SqueezeDSP/Configuration.pm SqueezeDSP/Plugin.pm SqueezeDSP/UI_Functions.pm SqueezeDSP/Utils.pm
   ```
 - **Depends on:** P1, P2
+- **Status:** written on 2027-01-01 and tested outside LMS, against LMS's own rule picker with six kinds of player; the check in LMS is still to do.
+- **Done differently from the fork:** `installRuleHook` wraps LMS's `getConvertCommand2`. Where a player has our rule for a source, LMS is offered only our rules. The fork reorders `myFormats` instead, which Squeezebox 2, 3, Boom and Transporter do not have, so some sources would skip the DSP there. So `applyFormatOrder`, `coveredFormats`, `nativeFormats`, `applyClientState` and `$MODEL$` are not needed, and were not ported.
+- **Our rules are not in LMS's table:** they are lent to it for each pick. C-3PO skips its copy of an LMS rule where the player has one already, so switching the DSP off left FLAC with no rule. They no longer show on LMS's File Types page.
+- **No usable rule:** if none of our rules can take a stream (remote ALAC or DSD), LMS's rule is used and a warning is logged.
+- **Applying settings:** the playing stream is opened again for every source that can seek, SpotOn and WMA included, and live stations are played again. A paused track uses the new settings when resumed. Spotify Connect, AirPlay and tracks that cannot seek change at the next track.
+- **SpotOn's `son`:** now has rules. It is Ogg that SpotOn passes straight to any player listing `ogg`, so it skipped the DSP.
+- **Conf edits:** the conf file is checked each time a stream opens, and our rules are loaded again if it changed. Only rules that run our engine are taken. The plugin still overwrites hand edits when it rewrites the file.
+- **Formats:** FLAC if the whole sync group takes it, then WAV, then MP3.
 - **Change:** a player with the DSP off gets no rules and plays as if the plugin were absent. Port `clientState`, `syncCommandTable`, `applyFormatOrder`, `applyClientState` and `warnMixedSync`, then remove `removeNativeConversion` and `removeUnwantedConversion` together with their calls. Change `*` to `$MODEL$` in every rule header; `coveredFormats` relies on it. Leave out `Upsample` and `OutputPath`.
 - **Decided:** players without FLAC keep the DSP, where the fork turns it off. Let `playerTakes` accept them, write their `WAV16` and `MP3` rules, and have `applyFormatOrder` put `wav`, then `mp3`, first in their list.
 - **Verify:** with two players, one on and one off: the "off" player streams natively, the "on" player uses the engine, and switching either takes effect without a restart. A player without FLAC still plays through the engine. Repeat with LMS's "Prefer native format" on, after a preset load, and after a player reconnects.
@@ -360,6 +376,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff 9a81dcc^ 9a81dcc -- SqueezeDSP/HTML
   ```
 - **Depends on:** P0
+- **Status:** written on 2027-01-01 and tested in Edge with 32 entries; the check of the saved player JSON is still to do. A FIR Strength of 0 now shows as 0, and an empty gain saved earlier is replaced when the page loads.
 - **Change:** an empty or invalid entry returns to the last value. ReplayGain and FIR Strength are saved as numbers; an empty fixed gain saved as text makes the engine drop all ReplayGain settings.
 - **Verify:** try blank, `-`, letters and out-of-range values in each box, then check the saved player JSON. Balance still reaches +/-40.
 
@@ -397,7 +414,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
 Our own addition, not from the fork, so there is no diff.
 
 - **Files:** `SqueezeDSP/Configuration.pm`, `SqueezeDSP/UI_Functions.pm`, `SqueezeDSP/Utils.pm`, `SqueezeDSP/strings.txt`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/index.html`, and `sqdsp_data.js`, `sqdsp_core.js`, `sqdsp_init.js` and `sqdsp_peq_ctl.js` in its `js` folder
-- **Depends on:** P3 (`clientState` picks the rules from the format, and `nativeFormats` gives the player's real list)
+- **Depends on:** P3 (`clientState` picks the rules from the format, and `$client->formats()` is the player's real list)
 - **Data:** a new top-level section in the player's `.settings.json`, beside `Client`. `Client` is how it sounds; `Environment` is what the player is. More fields will follow, so the code must accept missing and unknown ones.
   ```json
   "Environment": {

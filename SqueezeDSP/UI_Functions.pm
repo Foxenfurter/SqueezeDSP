@@ -164,6 +164,48 @@ sub importwavCommand {
     }
 }
 
+# Loading a preset changes the settings file, and the page then calls saveall, which needs to know if the DSP was on
+my %_wasOnBeforePreset;
+
+# Opens the current stream again, so that new settings are heard now and not from the next track
+sub restartStream {
+    my $client     = shift;
+    my $controller = $client->controller() or return;
+    my $song       = $controller->playingSong() or return;
+    my $isPaused   = $controller->isPaused();
+    return unless $isPaused || $controller->isPlaying();
+
+    # Another device controls these streams, and would be asked to seek or start again
+    my $url = $song->track()->url // '';
+    if( $url =~ m{^(?:(?:spoton|spotify)://connect-|airplay:)}i ) {
+        Plugins::SqueezeDSP::Utils::debug("Settings apply from the next track, no restart for $url");
+        return;
+    }
+
+    # LMS remembers how this song can seek, which depends on the rule
+    $song->_canSeek(undef) if $song->can('_canSeek');
+
+    my $duration = $controller->playingSongDuration();
+    if( !$duration ) {
+        # Live: play the station again. A seek would take some back to the start of the programme
+        Plugins::SqueezeDSP::Utils::debug("Live stream " . ( $isPaused ? "stopped, play starts it again" : "started again" ));
+        $client->execute( $isPaused ? ['stop'] : [ 'playlist', 'jump', Slim::Player::Source::playingSongIndex($client) ] );
+        return;
+    }
+
+    my $position = $controller->playingSongElapsed();
+    unless( defined $position && $song->canSeek() ) {
+        Plugins::SqueezeDSP::Utils::debug("Settings apply from the next track, this one cannot seek");
+        return;
+    }
+
+    # Whole seconds, as not every source takes fractions. While paused, LMS only notes where to resume
+    $position = int( $isPaused ? $position : $position + 1 );
+    return if $position >= $duration;
+    $client->execute( [ 'time', $position ] );
+    Plugins::SqueezeDSP::Utils::debug("Stream opened again at $position");
+}
+
 sub saveallCommand {
     my $request = shift;
     my $client = $request->client();
@@ -185,72 +227,17 @@ sub saveallCommand {
     my $myJSONFile = Plugins::SqueezeDSP::Utils::getPrefFile($client);
     Plugins::SqueezeDSP::Utils::debug("Saving settings to: $myJSONFile");
     Plugins::SqueezeDSP::Utils::debug("JSON length: " . length($json));
+    my $wasOn = $client && ( delete $_wasOnBeforePreset{ $client->id } || Plugins::SqueezeDSP::Configuration::isOn($client) );
     Plugins::SqueezeDSP::Utils::SaveJSONFile($data, $myJSONFile);
 
-    # Force DSP reload by seeking (if player available) - DO THIS BEFORE setStatusDone
+    # The DSP may have been switched, so update the rules before the seek below opens the stream again
     if ($client) {
-        my $controller = $client->controller();
-        if ($controller) {
-            my $song = $controller->playingSong();
-            if ($song) {
-                my $current_track = $song->track();
-                if ($current_track) {
-                    # Define included protocols
-                    my @included_protocols = qw(file http https smb nfs afp tidal spotify deezer qobuz hls);
-                    # Define excluded file extensions
-                    my @excluded_extensions = qw(wma wmal wmap);
-                    # Get track URL
-                    my $current_url = $current_track->url;
-                    my $source = '';
-                    my $extension = '';
-                    # Extract protocol and extension
-                    if ($current_url) {
-                        ($source) = $current_url =~ m{^(\w+):};
-                        $source = lc($source) if defined $source;
-                        ($extension) = $current_url =~ /\.([a-z0-9]+)$/i;
-                        $extension = lc($extension) if defined $extension;
-                    }
-                    
-                    # Check if protocol is allowed
-                    my $is_allowed_protocol = 0;
-                    if ($source) {
-                        $is_allowed_protocol = grep { $_ eq $source } @included_protocols;
-                    }
-                    
-                    # Only proceed if allowed protocol and not excluded extension
-                    if ($is_allowed_protocol && (!$extension || !grep { $_ eq $extension } @excluded_extensions)) {
-                        # Get player state using controller methods
-                        my $was_playing = $client->isPlaying();
-                        my $current_position = $controller->playingSongElapsed();
-                        my $track_duration = $controller->playingSongDuration();
-                        
-                        # Validate seek conditions
-                        if ($was_playing && defined $current_position && defined $track_duration && $track_duration > 0) {
-                            # Calculate new position (0.5s forward)
-                            my $seek_amount = 0.5;
-                            my $new_position = $current_position + $seek_amount;
-                            
-                            # Only seek if we're not at/near end of track
-                            if ($new_position < $track_duration - 0.1) {
-                                if ($was_playing) {
-                                    $client->execute(['time', $new_position]);
-                                } else {
-                                    $client->execute(['pause', 0]);
-                                    $client->execute(['time', $new_position]);
-                                    $client->execute(['pause', 1]);
-                                }
-                                Plugins::SqueezeDSP::Utils::debug("DSP reload triggered: " . ($was_playing ? "Playing" : "Paused") . " track advanced to $new_position");
-                            } else {
-                                Plugins::SqueezeDSP::Utils::debug("Skipping seek near end of track (position: $current_position, duration: $track_duration sec)");
-                            }
-                        }
-                    } else {
-                        Plugins::SqueezeDSP::Utils::debug("Skipping seek for protocol: $source, extension: $extension");
-                    }
-                }
-            }
-        }
+        Plugins::SqueezeDSP::Configuration::initConfiguration($client);
+        Plugins::SqueezeDSP::Configuration::warnMixedSync($client);
     }
+
+    # The engine reads its settings as it starts, so open the stream again. Not needed if the DSP was and stays off
+    restartStream($client) if $client && ( $wasOn || Plugins::SqueezeDSP::Configuration::isOn($client) );
 
     # NOW set the request as done - this sends the response to the client
     $request->addResult('_done', 1);
@@ -389,6 +376,7 @@ sub readPresetSettings {
     my $myJSONFile = Plugins::SqueezeDSP::Utils::getPrefFile($client);
     Plugins::SqueezeDSP::Utils::debug("Copying preset: $presetFileName to $myJSONFile");
     
+    $_wasOnBeforePreset{ $client->id } = 1 if Plugins::SqueezeDSP::Configuration::isOn($client);
     unless (copy($presetFileName, $myJSONFile)) {
         my $error = "Copy failed: $presetFileName → $myJSONFile: $!";
         Plugins::SqueezeDSP::Utils::debug("ERROR: $error");
@@ -417,7 +405,10 @@ sub readPresetSettings {
             my $updatedJsonContent = encode_json($settings);
             print $fh_out $updatedJsonContent;
             close $fh_out;
-            
+
+            # A preset can switch the DSP
+            Plugins::SqueezeDSP::Configuration::initConfiguration($client);
+
             $request->addResult('json', $updatedJsonContent);
             $request->addResult('clientName', $client->name);
             $request->addResult('revision', $Plugins::SqueezeDSP::Plugin::revision);
