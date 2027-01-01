@@ -6,10 +6,12 @@ package Plugins::SqueezeDSP::TemplateConfig;
 
 sub get_config_revision
 {
-	my $configrevision = "0.2.02";
+	my $configrevision = "0.2.04";
 	return $configrevision;
 }
 
+# 0.2.04 dsf and dff to MP3 now converted to 48kHz by ffmpeg, cleaner than leaving it to lame and less work for the convolver
+# 0.2.03 Added sof (FLAC) and smp (MP3) values for SpotOn plugin; soc, sof and smp raw PCM is converted to 24 bit by sox before the convolver
 # 0.2.02 Added soc values for SpotOn plugin and amended dsf and dff to use pcm_s24le for 24 bit output, added wav16 output template for non-FLAC clients
 # 0.2.01 Amended all settings to use new SqueezeDSP adapter Eliminated wav16 replace with MP3
 # 0.1.11 corrected ogf line which had duplicate convolver app.
@@ -62,11 +64,11 @@ ape mp3 * $CLIENTID$
 
 dsf mp3 * $CLIENTID$
 	# FT:{START=-ss %s}U:{END=-to %u}D:{RESAMPLE=--maxSampleRate=%d}
-	[ffmpeg] -loglevel quiet $START$ -i $FILE$  $END$ -ar 384000 -f wav - |  [$CONVAPP$] --trackURL=$URL$ $RESAMPLE$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3 
+	[ffmpeg] -loglevel quiet $START$ -i $FILE$  $END$ -ar 48000 -f wav - |  [$CONVAPP$] --trackURL=$URL$ $RESAMPLE$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3 
 
 dff mp3 * $CLIENTID$
 	# FT:{START=-ss %s}U:{END=-to %u}D:{RESAMPLE=--maxSampleRate=%d}
-	[ffmpeg] -loglevel quiet $START$ -i $FILE$ $END$ -ar 384000 -f wav - |  [$CONVAPP$] --trackURL=$URL$ $RESAMPLE$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3 
+	[ffmpeg] -loglevel quiet $START$ -i $FILE$ $END$ -ar 48000 -f wav - |  [$CONVAPP$] --trackURL=$URL$ $RESAMPLE$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3 
 
 flc mp3 * $CLIENTID$
 	# IFT:{START=--skip=%t}U:{END=--until=%v}D:{RESAMPLE=--maxSampleRate=%d}
@@ -82,7 +84,7 @@ mov mp3 * $CLIENTID$
 
 mp3 mp3 * $CLIENTID$
 	# IF
-	[lame] --mp3input --decode --silent $FILE$ - |  [$CONVAPP$] --trackURL=$URL$ --Clientid="$CLIENTID$"  --bitsout=24 --formatout=MP3
+	[sox] -q --buffer 2048 -t mp3 $FILE$ -t wav - |  [$CONVAPP$] --trackURL=$URL$ --Clientid="$CLIENTID$"  --bitsout=24 --formatout=MP3
 
 mp4 mp3 * $CLIENTID$
 	# FT:{START=-j %s}U:{END=-e %u}D:{RESAMPLE=--maxSampleRate=%d}
@@ -110,7 +112,11 @@ ops mp3 * $CLIENTID$
 
 soc mp3 * $CLIENTID$
     # I
-    [$CONVAPP$] --bitsin=$SAMPLESIZE$ --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3
+    [sox] -q -t raw -e signed-integer -b $SAMPLESIZE$ -L -r $SAMPLERATE$ -c $CHANNELS$ - -t raw -e signed-integer -b 24 -L -D - | [$CONVAPP$] --bitsin=24 --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3
+
+smp mp3 * $CLIENTID$
+    # I
+    [sox] -q -t raw -e signed-integer -b $SAMPLESIZE$ -L -r $SAMPLERATE$ -c $CHANNELS$ - -t raw -e signed-integer -b 24 -L -D - | [$CONVAPP$] --bitsin=24 --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3
 
 spt mp3 * $CLIENTID$
 	# RT:{START=--start-position %s}
@@ -187,7 +193,7 @@ mov wav * $CLIENTID$
 
 mp3 wav * $CLIENTID$
 	# IF
-	[lame] --mp3input --decode --silent $FILE$ - |  [$CONVAPP$] --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=16 --formatout=WAV
+	[sox] -q --buffer 2048 -t mp3 $FILE$ -t wav - |  [$CONVAPP$] --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=16 --formatout=WAV
 
 mp4 wav * $CLIENTID$
 	# FT:{START=-j %s}U:{END=-e %u}
@@ -215,7 +221,7 @@ ops wav * $CLIENTID$
 
 soc wav * $CLIENTID$
     # I
-    [$CONVAPP$] --bitsin=$SAMPLESIZE$ --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=16 --formatout=WAV
+    [sox] -q -t raw -e signed-integer -b $SAMPLESIZE$ -L -r $SAMPLERATE$ -c $CHANNELS$ - -t raw -e signed-integer -b 24 -L -D - | [$CONVAPP$] --bitsin=24 --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=16 --formatout=WAV
 
 spt wav * $CLIENTID$
 	# RT:{START=--start-position %s}
@@ -291,7 +297,7 @@ mov flc * $CLIENTID$
 
 mp3 flc * $CLIENTID$
 	# IF
-	[lame] --mp3input --decode --silent $FILE$ - |  [$CONVAPP$] --trackURL=$URL$ --Clientid="$CLIENTID$"  --bitsout=24 --formatout=FLC
+	[sox] -q --buffer 2048 -t mp3 $FILE$ -t wav - |  [$CONVAPP$] --trackURL=$URL$ --Clientid="$CLIENTID$"  --bitsout=24 --formatout=FLC
 
 mp4 flc * $CLIENTID$
 	# FT:{START=-j %s}U:{END=-e %u}D:{RESAMPLE=--maxSampleRate=%d}
@@ -319,7 +325,11 @@ ops flc * $CLIENTID$
 
 soc flc * $CLIENTID$
     # I
-    [$CONVAPP$] --bitsin=$SAMPLESIZE$ --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=FLC
+    [sox] -q -t raw -e signed-integer -b $SAMPLESIZE$ -L -r $SAMPLERATE$ -c $CHANNELS$ - -t raw -e signed-integer -b 24 -L -D - | [$CONVAPP$] --bitsin=24 --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=FLC
+
+sof flc * $CLIENTID$
+    # I
+    [sox] -q -t raw -e signed-integer -b $SAMPLESIZE$ -L -r $SAMPLERATE$ -c $CHANNELS$ - -t raw -e signed-integer -b 24 -L -D - | [$CONVAPP$] --bitsin=24 --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=FLC
 
 spt flc * $CLIENTID$
 	# RT:{START=--start-position %s}

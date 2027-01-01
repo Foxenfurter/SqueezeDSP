@@ -29,13 +29,9 @@ function ProcessREW(EQText) {
                     default: FilterType = 'peak'; break;
                 }
                 
-                if (FilterType.includes('shelf')) SlopeType = 'slope';
-                
                 Freq = Math.round(EQSettings[5]);
                 Gain = Math.round(EQSettings[8] * 100) / 100;
                 Slope = Math.round(EQSettings[11] * 100) / 100;
-                
-                if (SlopeType == 'slope') Slope = Math.round(qToSlope(Slope) * 100) / 100;
                 
                 SqueezeDSPData.Client.Filters.push({
                     FilterType: FilterType,
