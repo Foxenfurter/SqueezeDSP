@@ -189,7 +189,7 @@ Also check that:
 
 ## Bring over the remaining changes from Simon Arnold's fork
 
-**Status:** in progress. P1, P3 and P4 are done. P0, P2 and P5 are in `main` with a live check left, and E3 has its engine half in `main`. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
+**Status:** in progress. P0, P1, P3 and P4 are done. P2 and P5 are in `main` with a live check left, and E3 has its engine half in `main`. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
 
 **Live checks so far:** one Windows player with C-3PO installed. Synced players and the Pi are not tested. On the Pi, check that LMS can write to the plugin folder, as the conf is now replaced and not edited in place.
 
@@ -232,7 +232,8 @@ Found by reading the code while comparing it with the fork; not reproduced in LM
 
 | Done | Bug | Where | Fixed in |
 |---|---|---|---|
-| [ ] | The plugin sends `--replaygain`, which none of the binaries in `Bin` accepts: tracks fail to start with ReplayGain on | `SqueezeDSP/Bin/publish*/` | P0, in `main`, live check left |
+| [x] | The plugin sends `--replaygain`, which none of the binaries in `Bin` accepts: tracks fail to start with ReplayGain on | `SqueezeDSP/Bin/publish*/` | P0 |
+| [x] | Files played from LMS's Music Folder menu never got album gain: LMS calls them remote, so their album was not looked up | `Utils.pm` | P0 |
 | [x] | Players without FLAC get the MP3 rules twice and no WAV rules: `template()` has no `WAV16` case | `Configuration.pm` | P1 |
 | [x] | Conf section markers are written blank: `$confBegin` and `$confEnd` are `my`, so `Configuration.pm` cannot see them | `Plugin.pm` | P1 |
 | [ ] | HLS says it can seek but ignores the position: `$START$` is missing from all three rules | `TemplateConfig.pm` | P2, in `main`, live check left |
@@ -288,7 +289,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
 
 ### Plugin slices
 
-#### [ ] P0. Commit current work and ship the matching engine
+#### [x] P0. Commit current work and ship the matching engine
 
 - **Files:** `SqueezeDSP/Binary.pm`, `SqueezeDSP/Plugin.pm`, `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/Utils.pm`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/index.html`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/js/sqdsp_file.js`, `SqueezeDSP/Bin/publish*/`
 - **Diff:**
@@ -296,7 +297,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff -- SqueezeDSP
   ```
 - **Depends on:** nothing
-- **Status:** in `main` since 2027-01-01. All six programs in `Bin` accept `--replaygain`. Still to do: the ReplayGain check in LMS below.
+- **Status:** in `main` since 2027-01-01. All six programs in `Bin` accept `--replaygain`. Track gain, album gain and the fixed gain were all seen in LMS on one Windows player, and both engine test packages pass.
 - **Change:** the plugin sends `--replaygain`, which the earlier programs did not accept, so a track would fail to start with ReplayGain on. Raise `$binversion` if installed copies must be replaced.
 - **Verify:** `go test ./LyrionDSPProcessAudio/ ./LyrionDSPSettings/` in foxLyrionDSP. Play a track with ReplayGain on; the debug log shows `Resolved ReplayGain` with a track or album gain.
 
