@@ -189,7 +189,7 @@ Also check that:
 
 ## Bring over the remaining changes from Simon Arnold's fork
 
-**Status:** in progress. P0, P1, P3 and P4 are done. P2 and P5 are in `main` with a live check left, and E3 has its engine half in `main`. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
+**Status:** in progress. P0 to P5 are done. E3 is written, with live checks left. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
 
 **Live checks so far:** one Windows player with C-3PO installed. Synced players and the Pi are not tested. On the Pi, check that LMS can write to the plugin folder, as the conf is now replaced and not edited in place.
 
@@ -213,7 +213,7 @@ Paths starting `SqueezeDSP/` are in this repo. `foxAudioLib/` and `foxLyrionDSP/
 
 - **Port by hand, do not `git apply`.** The fork's commits are large and the local code has moved on. Take only what the slice names.
 - **Names differ:** the fork's `gipsyUpsampler` is `foxStreamResampler` here, `ap.Upsampler` is `ap.Resampler`, `gipsyGains.go` is `trackGains.go`.
-- **Version numbers to raise:** `get_config_revision` (now 0.2.08) when a rule changes, `savedFilterVersion` (now -3) when a saved filter value changes meaning, `CACHE_VERSION` (now 7) when the track-to-track state changes.
+- **Version numbers to raise:** `get_config_revision` (now 0.2.09) when a rule changes, `savedFilterVersion` (now -3) when a saved filter value changes meaning, `CACHE_VERSION` (now 7) when the track-to-track state changes.
 - **Engine and plugin ship together.** The engine rejects options it does not know, so rebuild with `Build-All.bat` and copy to `SqueezeDSP/Bin` whenever a slice adds one.
 - **Use the named tests, not `go test ./...`.** Before any of this work, `foxAudioDecoder` and `foxWavReader` tests do not compile and `TestPEQConvolveVsImpulse` panics.
 - **Perl:** `perl -c` passes for `TemplateConfig.pm` anywhere. Modules that load LMS code need LMS: restart it and check `server.log` for errors.
@@ -236,9 +236,9 @@ Found by reading the code while comparing it with the fork; not reproduced in LM
 | [x] | Files played from LMS's Music Folder menu never got album gain: LMS calls them remote, so their album was not looked up | `Utils.pm` | P0 |
 | [x] | Players without FLAC get the MP3 rules twice and no WAV rules: `template()` has no `WAV16` case | `Configuration.pm` | P1 |
 | [x] | Conf section markers are written blank: `$confBegin` and `$confEnd` are `my`, so `Configuration.pm` cannot see them | `Plugin.pm` | P1 |
-| [ ] | HLS says it can seek but ignores the position: `$START$` is missing from all three rules | `TemplateConfig.pm` | P2, in `main`, live check left |
-| [ ] | AAC stored at 24 kHz or under plays at half speed (reported by the fork) | `TemplateConfig.pm` | P2, in `main`, live check left |
-| [ ] | An empty fixed gain makes the engine drop all ReplayGain settings (reported by the fork) | `sqdsp_peq_ctl.js` | P5, in `main`, live check left |
+| [x] | HLS says it can seek but ignores the position: `$START$` is missing from all three rules | `TemplateConfig.pm` | P2 |
+| [x] | AAC stored at 24 kHz or under plays at half speed (reported by the fork) | `TemplateConfig.pm` | P2 |
+| [x] | An empty fixed gain makes the engine drop all ReplayGain settings (reported by the fork) | `sqdsp_peq_ctl.js` | P5 |
 | [ ] | Plugin clean-up never runs: LMS calls `shutdownPlugin`, not `shutdown` | `Plugin.pm` | P7 |
 | [ ] | With ReplayGain on and a filter loaded, the level rises with the sample rate | `foxConvolverPartition.go` | E1 |
 | [ ] | `--trackURL=` is lower-cased; harmless today, but it would stop gapless matching | `LyrionDSPSettings.go` | G1 |
@@ -321,7 +321,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   - Choose the template with `TemplateConfig->can("template_$format")`. `WAV16` fell through to MP3, so players without FLAC got the MP3 rules twice.
 - **Verify:** restart LMS. The conf has one section per player, markers containing `SqueezeDSP#begin`, and `wav` rules for a player without FLAC. A second restart does not rewrite it.
 
-#### [ ] P2. Fix transcoding rules
+#### [x] P2. Fix transcoding rules
 
 - **Files:** `SqueezeDSP/TemplateConfig.pm`
 - **Diff:** use the fork's `@INPUTS` table as the reference; keep the local rule layout.
@@ -330,7 +330,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff 1487b51 9c9ab1d -- SqueezeDSP/TemplateConfig.pm
   ```
 - **Depends on:** P0
-- **Status:** merged on 2027-01-01. Tested with test tones, LMS's Windows decoders and the engine; SpotOn and Qobuz FLAC also in LMS. Still to do: play and seek the other types in LMS. `sls` is not tested. Also changed:
+- **Status:** merged on 2027-01-01. Tested with test tones, LMS's Windows decoders and the engine; and in LMS on one Windows player. `sls` is not tested. Also changed:
   - HLS is now read as the 24-bit audio ffmpeg writes. It was read at the track's depth, so 16-bit streams played as noise.
   - The WAV rules keep to the player's sample rate, and MP3 is resampled where the player needs it.
 - **Limits:** an HLS seek can land up to a segment early. A WAV or AIFF cue track starts in the right place but plays on to the end of the file, as the engine has no `--until`.
@@ -374,7 +374,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
 - **Done differently from the fork:** a track that cannot seek changes at the next track, where the fork restarts it from the beginning. So do Spotify Connect and AirPlay, as another device controls them.
 - **Verify:** press Apply while playing FLAC, WMA, APE and radio, while paused, and in a track's last second.
 
-#### [ ] P5. Validate number boxes
+#### [x] P5. Validate number boxes
 
 - **Files:** `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/index.html`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/js/sqdsp_peq_ctl.js`
 - **Diff:**
@@ -382,7 +382,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff 9a81dcc^ 9a81dcc -- SqueezeDSP/HTML
   ```
 - **Depends on:** P0
-- **Status:** merged on 2027-01-01. Tested in Edge with 32 entries. Still to do: check the saved player JSON. A FIR Strength of 0 now shows as 0, and an empty gain saved earlier is replaced when the page loads.
+- **Status:** merged on 2027-01-01. Tested in Edge with 32 entries. In LMS, the saved player JSON has both gains and FIR Strength as numbers. A FIR Strength of 0 now shows as 0, and an empty gain saved earlier is replaced when the page loads.
 - **Change:** an empty or invalid entry returns to the last value. ReplayGain and FIR Strength are saved as numbers; an empty fixed gain saved as text makes the engine drop all ReplayGain settings.
 - **Verify:** try blank, `-`, letters and out-of-range values in each box, then check the saved player JSON. Balance still reaches +/-40.
 
@@ -462,7 +462,7 @@ Our own addition, not from the fork, so there is no diff.
 
 - **Files:** `foxAudioLib/foxAudioDecoder/foxAudioDecoder.go`, `foxAudioLib/foxAudioDecoder/foxWavReader/foxWavReader.go`, `foxAudioLib/foxAudioDecoder/formatTest/format_test.go` (new), `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/Bin/publish*/`
 - **Depends on:** P0; P2 (same rules file)
-- **Status:** the engine change is in foxAudioLib `5cf736f`, and the six programs built with it are in `Bin` since `9cc6c24`. Still to do: the SpotOn rules, and the checks in LMS.
+- **Status:** the engine change is in foxAudioLib `5cf736f`, and the six programs built with it are in `Bin` since `9cc6c24`. The five SpotOn rules no longer use sox (config revision 0.2.09). Old and new rules were compared through the shipped Windows engine with 16, 24 and 32-bit tones at 44.1 and 96 kHz: 16 and 24-bit output is identical, and 32-bit differs by at most one 24-bit step. Still to do: the checks in LMS.
 - **Change, engine:** two small faults sent 32-bit whole numbers down the floating-point path in `convert32Bit`, which already handles both.
   - Raw input: the `"PCM"` case in `Initialise` never sets the format. Add `myDecoder.WavDecoder.AudioFormat = foxWavReader.PCM`.
   - WAV with an extensible header: the format ID never matches, as its first bytes are stored in the opposite order to the constants (and `waveFormatExPCM` is the wrong ID). Right after `w.formatEx` is set from `guidBytes`, add `w.audioFormat = mapUint16ToWaveFormat(binary.LittleEndian.Uint16(guidBytes))`. Correcting the constant alone does not fix it.

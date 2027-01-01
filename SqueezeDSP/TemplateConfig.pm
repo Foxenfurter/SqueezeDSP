@@ -6,10 +6,11 @@ package Plugins::SqueezeDSP::TemplateConfig;
 
 sub get_config_revision
 {
-	my $configrevision = "0.2.08";
+	my $configrevision = "0.2.09";
 	return $configrevision;
 }
 
+# 0.2.09 soc, sof and smp raw PCM goes straight to the convolver, as it now reads 32 bit whole numbers. Needs an engine built with foxAudioLib 5cf736f or later
 # 0.2.08 mp3 is resampled where the player needs it
 # 0.2.07 Added son for SpotOn plugin: the Ogg it otherwise passes straight to the player. SpotOn does the seeking
 # 0.2.06 Rules are written only for players with the DSP on
@@ -143,11 +144,11 @@ sls mp3 * $CLIENTID$
 
 soc mp3 * $CLIENTID$
     # I
-    [sox] -q -t raw -e signed-integer -b $SAMPLESIZE$ -L -r $SAMPLERATE$ -c $CHANNELS$ - -t raw -e signed-integer -b 24 -L -D - | [$CONVAPP$] --bitsin=24 --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3
+    [$CONVAPP$] --bitsin=$SAMPLESIZE$ --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3
 
 smp mp3 * $CLIENTID$
     # I
-    [sox] -q -t raw -e signed-integer -b $SAMPLESIZE$ -L -r $SAMPLERATE$ -c $CHANNELS$ - -t raw -e signed-integer -b 24 -L -D - | [$CONVAPP$] --bitsin=24 --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3
+    [$CONVAPP$] --bitsin=$SAMPLESIZE$ --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=MP3
 
 son mp3 * $CLIENTID$
 	# ID:{RESAMPLE=--maxSampleRate=%d}
@@ -300,7 +301,7 @@ sls wav * $CLIENTID$
 
 soc wav * $CLIENTID$
     # I
-    [sox] -q -t raw -e signed-integer -b $SAMPLESIZE$ -L -r $SAMPLERATE$ -c $CHANNELS$ - -t raw -e signed-integer -b 24 -L -D - | [$CONVAPP$] --bitsin=24 --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=16 --formatout=WAV
+    [$CONVAPP$] --bitsin=$SAMPLESIZE$ --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=16 --formatout=WAV
 
 son wav * $CLIENTID$
 	# ID:{RESAMPLE=--maxSampleRate=%d}
@@ -452,11 +453,11 @@ sls flc * $CLIENTID$
 
 soc flc * $CLIENTID$
     # I
-    [sox] -q -t raw -e signed-integer -b $SAMPLESIZE$ -L -r $SAMPLERATE$ -c $CHANNELS$ - -t raw -e signed-integer -b 24 -L -D - | [$CONVAPP$] --bitsin=24 --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=FLC
+    [$CONVAPP$] --bitsin=$SAMPLESIZE$ --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=FLC
 
 sof flc * $CLIENTID$
     # I
-    [sox] -q -t raw -e signed-integer -b $SAMPLESIZE$ -L -r $SAMPLERATE$ -c $CHANNELS$ - -t raw -e signed-integer -b 24 -L -D - | [$CONVAPP$] --bitsin=24 --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=FLC
+    [$CONVAPP$] --bitsin=$SAMPLESIZE$ --samplerate=$SAMPLERATE$ --be=false --channels=$CHANNELS$ --formatin=PCM --trackURL=$URL$ --Clientid="$CLIENTID$" --bitsout=24 --formatout=FLC
 
 son flc * $CLIENTID$
 	# ID:{RESAMPLE=--maxSampleRate=%d}
