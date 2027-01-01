@@ -189,7 +189,10 @@ Also check that:
 
 ## Bring over the remaining changes from Simon Arnold's fork
 
-**Status:** not started. Every diff command below has been run; none of the slices has been applied.
+**Status:** in progress. P1, P3 and P4 are done. P0, P2 and P5 are in `main` with a live check left, and E3 has its engine half in `main`. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
+
+**Live checks so far:** one Windows player with C-3PO installed. Synced players and the Pi are not tested. On the Pi, check that LMS can write to the plugin folder, as the conf is now replaced and not edited in place.
+
 **Added:** 2027-01-01
 **Compared:** fork `9c9ab1d` (0.1.72.83) with this working tree, foxAudioLib `33d01f2` and foxLyrionDSP `fb4e039`. Source: [FORK-CHANGES.md](https://github.com/SimonArnold002/SqueezeDSP/blob/main/FORK-CHANGES.md).
 
@@ -210,7 +213,7 @@ Paths starting `SqueezeDSP/` are in this repo. `foxAudioLib/` and `foxLyrionDSP/
 
 - **Port by hand, do not `git apply`.** The fork's commits are large and the local code has moved on. Take only what the slice names.
 - **Names differ:** the fork's `gipsyUpsampler` is `foxStreamResampler` here, `ap.Upsampler` is `ap.Resampler`, `gipsyGains.go` is `trackGains.go`.
-- **Version numbers to raise:** `get_config_revision` (now 0.2.04) when a rule changes, `savedFilterVersion` (now -3) when a saved filter value changes meaning, `CACHE_VERSION` (now 7) when the track-to-track state changes.
+- **Version numbers to raise:** `get_config_revision` (now 0.2.08) when a rule changes, `savedFilterVersion` (now -3) when a saved filter value changes meaning, `CACHE_VERSION` (now 7) when the track-to-track state changes.
 - **Engine and plugin ship together.** The engine rejects options it does not know, so rebuild with `Build-All.bat` and copy to `SqueezeDSP/Bin` whenever a slice adds one.
 - **Use the named tests, not `go test ./...`.** Before any of this work, `foxAudioDecoder` and `foxWavReader` tests do not compile and `TestPEQConvolveVsImpulse` panics.
 - **Perl:** `perl -c` passes for `TemplateConfig.pm` anywhere. Modules that load LMS code need LMS: restart it and check `server.log` for errors.
@@ -229,18 +232,18 @@ Found by reading the code while comparing it with the fork; not reproduced in LM
 
 | Done | Bug | Where | Fixed in |
 |---|---|---|---|
-| [ ] | The plugin sends `--replaygain`, which none of the binaries in `Bin` accepts: tracks fail to start with ReplayGain on | `SqueezeDSP/Bin/publish*/` | P0 |
-| [ ] | Players without FLAC get the MP3 rules twice and no WAV rules: `template()` has no `WAV16` case | `Configuration.pm` | P1 |
-| [ ] | Conf section markers are written blank: `$confBegin` and `$confEnd` are `my`, so `Configuration.pm` cannot see them | `Plugin.pm` | P1 |
-| [ ] | HLS says it can seek but ignores the position: `$START$` is missing from all three rules | `TemplateConfig.pm` | P2 |
-| [ ] | AAC stored at 24 kHz or under plays at half speed (reported by the fork) | `TemplateConfig.pm` | P2 |
-| [ ] | An empty fixed gain makes the engine drop all ReplayGain settings (reported by the fork) | `sqdsp_peq_ctl.js` | P5 |
+| [ ] | The plugin sends `--replaygain`, which none of the binaries in `Bin` accepts: tracks fail to start with ReplayGain on | `SqueezeDSP/Bin/publish*/` | P0, in `main`, live check left |
+| [x] | Players without FLAC get the MP3 rules twice and no WAV rules: `template()` has no `WAV16` case | `Configuration.pm` | P1 |
+| [x] | Conf section markers are written blank: `$confBegin` and `$confEnd` are `my`, so `Configuration.pm` cannot see them | `Plugin.pm` | P1 |
+| [ ] | HLS says it can seek but ignores the position: `$START$` is missing from all three rules | `TemplateConfig.pm` | P2, in `main`, live check left |
+| [ ] | AAC stored at 24 kHz or under plays at half speed (reported by the fork) | `TemplateConfig.pm` | P2, in `main`, live check left |
+| [ ] | An empty fixed gain makes the engine drop all ReplayGain settings (reported by the fork) | `sqdsp_peq_ctl.js` | P5, in `main`, live check left |
 | [ ] | Plugin clean-up never runs: LMS calls `shutdownPlugin`, not `shutdown` | `Plugin.pm` | P7 |
 | [ ] | With ReplayGain on and a filter loaded, the level rises with the sample rate | `foxConvolverPartition.go` | E1 |
 | [ ] | `--trackURL=` is lower-cased; harmless today, but it would stop gapless matching | `LyrionDSPSettings.go` | G1 |
 | [ ] | The end of the filter's decay is cut off when no track follows | `LyrionDSPProcessAudio.go` | G1 |
 | [ ] | At a gapless join, the last track's decay plays at the next track's gain | `LyrionDSPProcessAudio.go` | G2 |
-| [ ] | 32-bit whole-number audio is read as floating point and plays as loud noise: raw input, 32-bit FLAC (decoded to raw) and WAV files with an extensible header. 64-bit float WAV with that header is silent | `foxAudioDecoder.go`, `foxWavReader.go` | E3 |
+| [ ] | 32-bit whole-number audio is read as floating point and plays as loud noise: raw input, 32-bit FLAC (decoded to raw) and WAV files with an extensible header. 64-bit float WAV with that header is silent | `foxAudioDecoder.go`, `foxWavReader.go` | E3, engine in `main`, live check left |
 | [ ] | A command-line option the engine cannot read crashes it, and its help text goes to stdout, where it plays as a burst of noise. `main` uses the log before checking the start-up error, and `displayUsage` should write to stderr. Seen with `--replaygain=rubbish`; the plugin never sends a bad value | `foxLyrionDSP.go`, `LyrionDSPSettings.go` | no slice yet |
 | [ ] | `foxAudioDecoder` and `foxWavReader` tests do not compile; `TestPEQConvolveVsImpulse` panics | foxAudioLib | no slice yet |
 
@@ -293,10 +296,11 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff -- SqueezeDSP
   ```
 - **Depends on:** nothing
-- **Change:** this work is uncommitted, and later slices build on it. The plugin now sends `--replaygain`, but none of the six binaries in `Bin` accepts it, so a track would fail to start with ReplayGain on. Build the engine from `fb4e039` and copy it in. Raise `$binversion` if installed copies must be replaced.
+- **Status:** in `main` since 2027-01-01. All six programs in `Bin` accept `--replaygain`. Still to do: the ReplayGain check in LMS below.
+- **Change:** the plugin sends `--replaygain`, which the earlier programs did not accept, so a track would fail to start with ReplayGain on. Raise `$binversion` if installed copies must be replaced.
 - **Verify:** `go test ./LyrionDSPProcessAudio/ ./LyrionDSPSettings/` in foxLyrionDSP. Play a track with ReplayGain on; the debug log shows `Resolved ReplayGain` with a track or album gain.
 
-#### [ ] P1. Safer writing of custom-convert.conf
+#### [x] P1. Safer writing of custom-convert.conf
 
 - **Files:** `SqueezeDSP/Configuration.pm`, `SqueezeDSP/Plugin.pm`
 - **Diff:**
@@ -305,15 +309,15 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff 1487b51 0aa01d2 -- SqueezeDSP/Plugin.pm
   ```
 - **Depends on:** P0
-- **Status:** written and tested outside LMS on 2027-01-01, against LMS's own `TranscodingHelper.pm`; the check in LMS is still to do. Two additions:
+- **Status:** done, merged on 2027-01-01. Tested against LMS's own `TranscodingHelper.pm` and in LMS on one player. Players without FLAC were only tested outside LMS. Two additions:
   - A player that is not connected during a rewrite is left out, and gets its rules when it connects. Before, it was written as a player without FLAC and stayed on MP3.
-  - `reloadOwnRules` replaces our rules in LMS's table. LMS only adds to it, so the old rules stayed first until a restart.
+  - `reloadOwnRules` loads our rules again after each rewrite. LMS only adds to its table, so the old rules stayed first until a restart.
 - **Limit:** the WAV rules only reach players that list `wav`. A player listing `aif` or `pcm` but not FLAC gets MP3 through the DSP since P3: LMS would announce our 16-bit WAV at the track's own depth, so 24-bit tracks would play as noise.
 - **Change:** take only these parts:
   - Write to a temporary file, then rename it (`$_confWrites`).
   - Write a player listed twice only once (`@twice`).
-  - Declare `$confBegin` and `$confEnd` with `our`. They are `my` today, so the markers are written blank.
-  - Choose the template with `TemplateConfig->can("template_$format")`. Today `WAV16` falls through to MP3, so players without FLAC get the MP3 rules twice.
+  - Declare `$confBegin` and `$confEnd` with `our`. They were `my`, so the markers were written blank.
+  - Choose the template with `TemplateConfig->can("template_$format")`. `WAV16` fell through to MP3, so players without FLAC got the MP3 rules twice.
 - **Verify:** restart LMS. The conf has one section per player, markers containing `SqueezeDSP#begin`, and `wav` rules for a player without FLAC. A second restart does not rewrite it.
 
 #### [ ] P2. Fix transcoding rules
@@ -325,9 +329,9 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff 1487b51 9c9ab1d -- SqueezeDSP/TemplateConfig.pm
   ```
 - **Depends on:** P0
-- **Status:** written on 2027-01-01 and tested outside LMS with test tones, LMS's Windows decoders and the engine; the check in LMS is still to do. `sls` is not tested. Also changed:
+- **Status:** merged on 2027-01-01. Tested with test tones, LMS's Windows decoders and the engine; SpotOn and Qobuz FLAC also in LMS. Still to do: play and seek the other types in LMS. `sls` is not tested. Also changed:
   - HLS is now read as the 24-bit audio ffmpeg writes. It was read at the track's depth, so 16-bit streams played as noise.
-  - The WAV rules keep to the player's sample rate.
+  - The WAV rules keep to the player's sample rate, and MP3 is resampled where the player needs it.
 - **Limits:** an HLS seek can land up to a segment early. A WAV or AIFF cue track starts in the right place but plays on to the end of the file, as the engine has no `--until`.
 - **Change:** in the MP3, WAV16 and FLAC24 templates:
   - AAC: `faad -f 1` and no raw PCM arguments, so the engine reads the real rate. AAC stored at 24 kHz or under plays at half speed today.
@@ -337,7 +341,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   - Add `sls` and `wvpx`, and let WMA read from stdin.
 - **Verify:** `perl -c SqueezeDSP/TemplateConfig.pm`. Play and seek one file of each type, a low-rate AAC radio stream, and a FLAC with large cover art.
 
-#### [ ] P3. Rules per player, LMS's own rules left alone
+#### [x] P3. Rules per player, LMS's own rules left alone
 
 - **Files:** `SqueezeDSP/Configuration.pm`, `SqueezeDSP/Plugin.pm`, `SqueezeDSP/UI_Functions.pm`, `SqueezeDSP/Utils.pm`, `SqueezeDSP/TemplateConfig.pm`
 - **Diff:** this commit has the feature before upsampling and DSD were mixed in.
@@ -345,27 +349,28 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff 1487b51 0aa01d2 -- SqueezeDSP/Configuration.pm SqueezeDSP/Plugin.pm SqueezeDSP/UI_Functions.pm SqueezeDSP/Utils.pm
   ```
 - **Depends on:** P1, P2
-- **Status:** written on 2027-01-01 and tested outside LMS, against LMS's own rule picker with six kinds of player; the check in LMS is still to do.
+- **Status:** done, merged on 2027-01-01. Tested against LMS's own rule picker with six kinds of player, and in LMS on one player: switching during SpotOn and Qobuz FLAC tracks, with C-3PO installed. Synced players are not tested in LMS.
 - **Done differently from the fork:** `installRuleHook` wraps LMS's `getConvertCommand2`. Where a player has our rule for a source, LMS is offered only our rules. The fork reorders `myFormats` instead, which Squeezebox 2, 3, Boom and Transporter do not have, so some sources would skip the DSP there. So `applyFormatOrder`, `coveredFormats`, `nativeFormats`, `applyClientState` and `$MODEL$` are not needed, and were not ported.
 - **Our rules are not in LMS's table:** they are lent to it for each pick. C-3PO skips its copy of an LMS rule where the player has one already, so switching the DSP off left FLAC with no rule. They no longer show on LMS's File Types page.
 - **No usable rule:** if none of our rules can take a stream (remote ALAC or DSD), LMS's rule is used and a warning is logged.
-- **Applying settings:** the playing stream is opened again for every source that can seek, SpotOn and WMA included, and live stations are played again. A paused track uses the new settings when resumed. Spotify Connect, AirPlay and tracks that cannot seek change at the next track.
 - **SpotOn's `son`:** now has rules. It is Ogg that SpotOn passes straight to any player listing `ogg`, so it skipped the DSP.
 - **Conf edits:** the conf file is checked each time a stream opens, and our rules are loaded again if it changed. Only rules that run our engine are taken. The plugin still overwrites hand edits when it rewrites the file.
 - **Formats:** FLAC if the whole sync group takes it, then WAV, then MP3.
-- **Change:** a player with the DSP off gets no rules and plays as if the plugin were absent. Port `clientState`, `syncCommandTable`, `applyFormatOrder`, `applyClientState` and `warnMixedSync`, then remove `removeNativeConversion` and `removeUnwantedConversion` together with their calls. Change `*` to `$MODEL$` in every rule header; `coveredFormats` relies on it. Leave out `Upsample` and `OutputPath`.
-- **Decided:** players without FLAC keep the DSP, where the fork turns it off. Let `playerTakes` accept them, write their `WAV16` and `MP3` rules, and have `applyFormatOrder` put `wav`, then `mp3`, first in their list.
+- **Change:** a player with the DSP off gets no rules and plays as if the plugin were absent. `clientState` decides, and `warnMixedSync` logs a sync group with mixed settings. `removeNativeConversion` and `removeUnwantedConversion` are gone.
+- **Decided:** players without FLAC keep the DSP, where the fork turns it off. They get `WAV16` and `MP3` rules.
 - **Verify:** with two players, one on and one off: the "off" player streams natively, the "on" player uses the engine, and switching either takes effect without a restart. A player without FLAC still plays through the engine. Repeat with LMS's "Prefer native format" on, after a preset load, and after a player reconnects.
 
-#### [ ] P4. Saving settings re-opens any source
+#### [x] P4. Saving settings re-opens any source
 
 - **Files:** `SqueezeDSP/UI_Functions.pm`
 - **Diff:**
   ```powershell
   git diff 139171a^ 139171a -- SqueezeDSP/UI_Functions.pm
   ```
-- **Depends on:** P3 (uses `clientState` to skip players with the DSP off)
-- **Change:** `saveallCommand` reloads every protocol and format, including WMA and live radio. A track that cannot seek restarts from the beginning, and a paused track stays paused.
+- **Depends on:** P3 (`isOn` skips players with the DSP off)
+- **Status:** done with P3, merged on 2027-01-01. Tested outside LMS with 32 cases, and in LMS on one player.
+- **Change:** `restartStream` opens the playing stream again for every source that can seek, SpotOn and WMA included. Live stations are played again. A paused track uses the new settings when resumed, and a paused live station is stopped.
+- **Done differently from the fork:** a track that cannot seek changes at the next track, where the fork restarts it from the beginning. So do Spotify Connect and AirPlay, as another device controls them.
 - **Verify:** press Apply while playing FLAC, WMA, APE and radio, while paused, and in a track's last second.
 
 #### [ ] P5. Validate number boxes
@@ -376,7 +381,7 @@ The FIR boost warning above is independent. Do it after P5, as both edit `index.
   git diff 9a81dcc^ 9a81dcc -- SqueezeDSP/HTML
   ```
 - **Depends on:** P0
-- **Status:** written on 2027-01-01 and tested in Edge with 32 entries; the check of the saved player JSON is still to do. A FIR Strength of 0 now shows as 0, and an empty gain saved earlier is replaced when the page loads.
+- **Status:** merged on 2027-01-01. Tested in Edge with 32 entries. Still to do: check the saved player JSON. A FIR Strength of 0 now shows as 0, and an empty gain saved earlier is replaced when the page loads.
 - **Change:** an empty or invalid entry returns to the last value. ReplayGain and FIR Strength are saved as numbers; an empty fixed gain saved as text makes the engine drop all ReplayGain settings.
 - **Verify:** try blank, `-`, letters and out-of-range values in each box, then check the saved player JSON. Balance still reaches +/-40.
 
@@ -456,7 +461,7 @@ Our own addition, not from the fork, so there is no diff.
 
 - **Files:** `foxAudioLib/foxAudioDecoder/foxAudioDecoder.go`, `foxAudioLib/foxAudioDecoder/foxWavReader/foxWavReader.go`, `foxAudioLib/foxAudioDecoder/formatTest/format_test.go` (new), `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/Bin/publish*/`
 - **Depends on:** P0; P2 (same rules file)
-- **Status:** the engine change and its test are in foxAudioLib `5cf736f`. Still to do: ship the six programs built from it, then the rules.
+- **Status:** the engine change is in foxAudioLib `5cf736f`, and the six programs built with it are in `Bin` since `9cc6c24`. Still to do: the SpotOn rules, and the checks in LMS.
 - **Change, engine:** two small faults sent 32-bit whole numbers down the floating-point path in `convert32Bit`, which already handles both.
   - Raw input: the `"PCM"` case in `Initialise` never sets the format. Add `myDecoder.WavDecoder.AudioFormat = foxWavReader.PCM`.
   - WAV with an extensible header: the format ID never matches, as its first bytes are stored in the opposite order to the constants (and `waveFormatExPCM` is the wrong ID). Right after `w.formatEx` is set from `guidBytes`, add `w.audioFormat = mapUint16ToWaveFormat(binary.LittleEndian.Uint16(guidBytes))`. Correcting the constant alone does not fix it.
