@@ -536,6 +536,7 @@ Our own addition, not from the fork, so there is no diff.
 - **Status:** done on 2027-01-01. Tested in Edge, wide and phone-sized, against a test LMS with two stand-in players. Not tested: Firefox, Safari, real phones, inside Material, Linux.
 - **Hidden until the engine supports them:** the Upsampling, output format and DSD tabs (`HIDDEN_TABS` in `sqdsp_live.js`), and the Processing speed and Exact length rows. Show each again with its slice: U1, P8 and X1, or the parked items.
 - **Kept ours:** Balance reaches +/-40 (the fork stops at 12), the number checks from P5, the plugin name, the wiki and Ko-fi links. Left out: the filter guide (`filters.html`), and the fork's raw log and benchmark pages.
+- **Import tab (ours):** the AutoEQ search and the file drop area have their own tab, as the fork's PEQ tab cut them off in narrow windows. A headphone is loaded as a FIR file, or as PEQ bands if the box is ticked. PEQ bands open the PEQ tab and wait for Save. The prompt names the FIR file it replaces.
 - **Signal path:** `Status.pm` reads the source, output and resampling from the command LMS builds at stream start. It has no real output rate for LMS 9.2's Now Playing; that is still parked.
 
 ### Larger features

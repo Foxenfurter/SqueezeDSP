@@ -264,8 +264,7 @@ html.lt .pk.low { background: rgba(0,0,0,0.22); }
 .pkhist { display: inline-flex; gap: 4px; align-items: center; margin-left: 6px; }
 .pkhist .pk { width: 8px; height: 8px; }
 
-/* the equaliser: its graph (Fox's plotter draws at 300px or more; scaled to the card's width), the bands, a filter
-   file's drop area, AutoEQ's results */
+/* the equaliser: its graph (Fox's plotter draws at 300px or more; scaled to the card's width), and the bands */
 .graph { margin: 0 0 10px; border-radius: 6px; overflow: hidden; }
 .graph svg { display: block; width: 100%; height: auto; }
 .bands { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
@@ -281,17 +280,23 @@ html.lt .pk.low { background: rgba(0,0,0,0.22); }
 }
 .band-n { font-weight: 600; min-width: 4.5em; }
 .band .x { margin-left: auto; padding: 2px 10px; color: var(--bad); border-color: var(--line); }
-.drop { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 14px; margin: 6px 0;
-        border: 1px dashed var(--line); border-radius: 6px; color: var(--dim); font-size: 0.9em; text-align: center; }
-.drop.over { border-color: var(--accent); color: var(--accent); }
-.c input.aeq { flex: 1 1 220px; }
-.aeqlist { display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; border: 1px solid var(--line);
+/* Import: AutoEQ's search and its results, and a large area to drop a filter file on */
+.importpane > .ctl { border-top: 0; }
+.importpane > .filenote { color: var(--fg); font-size: 1em; margin: 0 0 12px; }
+.c input.aeq { flex: 1 1 220px; min-width: 0; padding: 10px 12px; font-size: 1em; }
+.aeqlist { display: flex; flex-direction: column; max-height: 340px; overflow-y: auto; border: 1px solid var(--line);
            border-radius: 6px; margin: 0 0 8px; }
-.aeq-o { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; text-align: left; padding: 6px 10px;
-         border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
+.aeq-o { display: flex; gap: 2px 10px; flex-wrap: wrap; flex: 0 0 auto; justify-content: space-between; align-items: baseline;
+         text-align: left; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent;
+         color: var(--fg); font: inherit; cursor: pointer; }
 .aeq-o:last-child { border-bottom: 0; }
-.aeq-o:hover, .aeq-o:focus-visible { background: var(--line); }
+.aeq-o:hover, .aeq-o:focus-visible { background: var(--line); outline: none; }
 .aeq-s { color: var(--dim); font-size: 0.86em; }
+.aeqpeq { display: flex; width: fit-content; align-items: center; gap: 10px; padding: 6px 0; cursor: pointer; }
+.aeqpeq input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: var(--accent); }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 200px;
+        padding: 24px; margin: 20px 0 6px; border: 2px dashed var(--line); border-radius: 8px; color: var(--dim); text-align: center; }
+.drop.over { border-color: var(--accent); color: var(--accent); }
 @media (max-width: 560px) {
   .band .ctl > .k { flex-basis: 100%; }
   .val .num { width: 5em; }
@@ -481,19 +486,16 @@ body { padding-top: 12px; }
 
   /* PEQ: the graph pinned over the bands; one band, one row; the bands scroll under it, Save always in view */
   html:root .tabpane.peq.on:not(.dspoff) { display: grid; overflow: hidden; align-content: start; padding-bottom: 0;
-    grid-template: auto auto auto auto minmax(0,1fr) auto / auto minmax(240px,1fr) minmax(0,auto); column-gap: 28px; }
-  html:root .peq > .note:empty, html:root .peq > .grp { display: none; }
+    grid-template: auto auto minmax(0,1fr) auto / auto minmax(0,1fr); column-gap: 28px; }
+  html:root .peq > .note:empty { display: none; }
   html:root .peq > .graph { grid-area: 1 / 1 / 2 / -1; margin: 0 0 8px !important; }
   html:root .peq > .ctl { border: 0; padding: 6px 0 !important; }
   html:root .peq > .ctl > .k { flex: 0 0 auto; }
   html:root .peq > .ctl[data-k="peqadd"] { grid-area: 2 / 1; }
   html:root .peq > .ctl[data-k="peqadd"] > .c { flex: 0 0 auto; }
-  html:root .peq > .ctl[data-k="autoeq"] { grid-area: 2 / 2; flex-wrap: nowrap; }
-  html:root .peq > .drop { grid-area: 2 / 3; margin: 0; padding: 4px 4px 4px 14px; flex-wrap: nowrap; align-self: center; }
-  html:root .peq > .aeqlist { grid-area: 3 / 2 / 4 / -1; }
-  html:root .peq > .filenote { grid-area: 4 / 1 / 5 / -1; }
-  html:root .peq > .bands { grid-area: 5 / 1 / 6 / -1; overflow-y: auto; min-height: 0; gap: 0; margin: 4px 0 0 !important; border-top: 1px solid var(--line); padding-bottom: 14px; }
-  html:root .peq > .applyrow { grid-area: 6 / 1 / 7 / -1; margin: 0; padding: 10px 0; }
+  html:root .peq > .filenote { grid-area: 2 / 2; align-self: center; }
+  html:root .peq > .bands { grid-area: 3 / 1 / 4 / -1; overflow-y: auto; min-height: 0; gap: 0; margin: 4px 0 0 !important; border-top: 1px solid var(--line); padding-bottom: 14px; }
+  html:root .peq > .applyrow { grid-area: 4 / 1 / 5 / -1; margin: 0; padding: 10px 0; }
   html:root .band { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 7px 8px; display: grid; align-items: center; column-gap: 20px;
     grid-template-columns: 62px 130px minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr) auto; }
   html:root .band:focus-within { background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -524,8 +526,6 @@ body { padding-top: 12px; }
   html:root { --rail: 190px; --pad: 18px; }
   html:root .swrow { column-gap: 18px !important; }
   html:root .tabpane.peq.on:not(.dspoff) { column-gap: 18px; }
-  html:root .peq > .drop { grid-area: 3 / 1 / 4 / -1; justify-self: stretch; margin-bottom: 4px; }
-  html:root .peq > .aeqlist { grid-area: 4 / 1 / 5 / -1; }
   html:root .band { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr); row-gap: 8px; }
   html:root .band .band-n { grid-area: 1 / 1; }
   html:root .band .peqtype { grid-area: 1 / 1; justify-self: end; width: 140px !important; }
@@ -541,7 +541,7 @@ body { padding-top: 12px; }
   html:root .tabpane.peq .ctl > .k { flex: 0 0 auto; }
   html:root .support .btn { font-size: 12px; letter-spacing: -.1px; padding: 5px 0; }
   html:root .band { grid-template-columns: 62px 128px minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,.9fr) auto; }
-  html:root .band .val .num { width: 66px; }
+  html:root .band .val .num { width: 74px; }   /* (five digits) */
   html:root .tabpane .seg { flex-wrap: wrap; }
 }
 @media (orientation: landscape) and (min-width: 1400px) and (min-height: 640px) {
@@ -568,9 +568,6 @@ body { padding-top: 12px; }
   html:root .peq > .ctl { padding: 0 !important; align-self: center; }
   html:root .peq > .bands { margin-top: 18px !important; border-top: 2px solid var(--line); padding-top: 8px; }
   html:root .band:last-child { border-bottom: 0; }
-}
-@media (orientation: landscape) and (min-width: 900px) and (min-height: 500px) and (max-width: 1239px) {
-  html:root .peq > .drop { margin: 10px 0 0; }
 }
 
 /* the bands' list scrolls in its own box under the graph: its scrollbar always shown when it scrolls */

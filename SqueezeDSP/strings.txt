@@ -265,10 +265,10 @@ PLUGIN_SQUEEZEDSP_LIVE_WAV_ASK
 	EN	Import the filter impulse response file:
 
 PLUGIN_SQUEEZEDSP_LIVE_FILE_LOADED
-	EN	%s loaded
+	EN	%s loaded. Check the bands, then press Save.
 
 PLUGIN_SQUEEZEDSP_LIVE_FILE_IMPORTED
-	EN	%s imported
+	EN	%s imported. Choose it on the Convolution tab.
 
 PLUGIN_SQUEEZEDSP_LIVE_FILE_FAILED
 	EN	%s not imported
@@ -281,6 +281,24 @@ PLUGIN_SQUEEZEDSP_LIVE_FILE_ONE
 
 PLUGIN_SQUEEZEDSP_LIVE_FILE_NOFILTERS
 	EN	%s holds no filters
+
+PLUGIN_SQUEEZEDSP_LIVE_TAB_IMPORT
+	EN	Import
+
+PLUGIN_SQUEEZEDSP_LIVE_IMPORT_HELP
+	EN	Loads a headphone filter from AutoEQ, or a filter file of your own.
+
+PLUGIN_SQUEEZEDSP_LIVE_AEQ_TITLE
+	EN	Headphone EQ (AutoEQ)
+
+PLUGIN_SQUEEZEDSP_LIVE_AEQ_USEPEQ
+	EN	Use PEQ bands instead of a FIR file
+
+PLUGIN_SQUEEZEDSP_LIVE_FIR_LOADED
+	EN	%s imported and in use. Change it on the Convolution tab.
+
+PLUGIN_SQUEEZEDSP_LIVE_FIR_REPLACES
+	EN	It replaces the filter in use: %s
 
 PLUGIN_SQUEEZEDSP_LIVE_AEQ_FETCH
 	EN	Downloading %s
@@ -451,23 +469,14 @@ PLUGIN_SQUEEZEDSP_SPOTIFY_GAIN_HELP
 PLUGIN_SQUEEZEDSP_PRESET_DELETED
 	EN	Preset deleted
 
-PLUGIN_SQUEEZEDSP_IMPORTFILTERS
-	EN	Import Filters
-
 PLUGIN_SQUEEZEDSP_DROPZONE
-	EN	DROP REW OR FIR WAV FILE HERE...
+	EN	Drop a REW, AutoEQ or Equalizer APO .txt file, or a FIR .wav file, here
 
 PLUGIN_SQUEEZEDSP_CHOOSEFILE
 	EN	Choose file
 
-PLUGIN_SQUEEZEDSP_HEADPHONEEQ
-	EN	Headphone
-
-PLUGIN_SQUEEZEDSP_HEADPHONEEQ_EXPERIMENTAL
-	EN	EQ
-
 PLUGIN_SQUEEZEDSP_HEADPHONEEQ_HELP
-	EN	Finds your headphones' AutoEQ profile and imports it as a filter.
+	EN	Finds your headphones' AutoEQ filter. It is loaded as a FIR file, or as PEQ bands if you tick the box.
 		It is then selected in the Convolution tab.
 
 PLUGIN_SQUEEZEDSP_HEADPHONEEQ_PLACEHOLDER

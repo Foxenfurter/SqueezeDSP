@@ -183,7 +183,7 @@
     var FILTER_DEFAULTS = { UpsampleFilterCD: 'short-int80', UpsampleFilterHiRes: 'short-lin',
                             UpsamplePCMFilterCD: 'short-int80', UpsamplePCMFilterHiRes: 'short-lin' };
     // the tabs, in order
-    var TABS = ['signal', 'presets', 'dsp', 'src', 'pcm', 'dsd', 'peq', 'conv', 'xfeed', 'debug'];
+    var TABS = ['signal', 'presets', 'dsp', 'src', 'pcm', 'dsd', 'peq', 'conv', 'xfeed', 'import', 'debug'];
     // tabs for what this engine can't do yet: upsampling, a choice of output, native DSD. Built, as the rest of the
     // page expects them, but never shown
     var HIDDEN_TABS = ['src', 'pcm', 'dsd'];
@@ -675,11 +675,11 @@
         UI.tabs = {};
         UI.panes = {};
         var names = { signal: L.tabSignal || 'Signal', presets: L.presets || 'Presets', dsp: L.tabDsp || 'DSP', src: L.tabSrc || 'SRC', pcm: L.tabPcm || 'PCM',
-                      dsd: L.tabDsd || 'DSD', peq: L.tabPeq || 'PEQ', conv: L.tabConv || 'Convolution', xfeed: L.tabXfeed || 'Crossfeed', debug: L.debugLog || 'Debug' };
+                      dsd: L.tabDsd || 'DSD', peq: L.tabPeq || 'PEQ', conv: L.tabConv || 'Convolution', xfeed: L.tabXfeed || 'Crossfeed', 'import': L.tabImport || 'Import', debug: L.debugLog || 'Debug' };
         // each tab's full name and help, on hover
         function both(name, help) { return [name, help].filter(Boolean).join('\n'); }
         var titles = { signal: L.path || 'Signal path', dsp: L.dspHelp, src: both(L.src, L.srcHelp), pcm: both(L.pcmProc, L.pcmProcHelp),
-                       dsd: both(L.dsdProc, L.dsdProcHelp), peq: L.peqHelp, conv: L.firHelp, xfeed: L.crossfeedHelp,
+                       dsd: both(L.dsdProc, L.dsdProcHelp), peq: L.peqHelp, conv: L.firHelp, xfeed: L.crossfeedHelp, 'import': L.importHelp,
                        debug: L.debugLogHelp };
         // PEQ: the PEQ Bands help
         TABS.forEach(function (t) {
@@ -870,9 +870,66 @@
         UI.addBtn.type = 'button';
         UI.addBtn.addEventListener('click', addBand);
         UI.bands = pq.appendChild(make('div', 'bands'));
+        UI.peqNote = pq.appendChild(make('div', 'note filenote'));   // what an import just loaded
         saveRow(pq, 'peq');   // under the bands; an import's bands wait here too
-        pq.appendChild(make('div', 'grp', L.importFilters || 'Import Filters'));
-        UI.drop = pq.appendChild(make('div', 'drop'));
+
+        // Convolution: the room-correction impulse (saves at once) and its strength
+        var cv = pane('conv');
+        cv.classList.add('controls');
+        UI.convOffNote = cv.appendChild(make('div', 'note dspoffnote'));
+        UI.fir = control(cv, 'fir', noColon(L.firFile || 'Load FIR File'), L.firHelp);
+        UI.firSel = UI.fir.c.appendChild(make('select', 'filter'));
+        UI.firSel.setAttribute('aria-label', noColon(L.firFile || 'Load FIR File'));
+        UI.firSel.addEventListener('change', function () { change('FIRWavFile', UI.firSel.value); });
+        slider(cv, 'FIRStrength', L.firStrength || 'FIR Strength', L.firStrengthHelp, 0, 100, 1, '', 100, false);
+        saveRow(cv, 'conv');
+
+        // Crossfeed: saves at once
+        var xf = pane('xfeed');
+        xf.classList.add('controls');
+        UI.xfOffNote = xf.appendChild(make('div', 'note dspoffnote'));
+        // "Crossfeed Levels" as the row's label with the five buttons beside it; where they don't fit (a phone, a
+        // 1024px landscape tablet), its dropdown instead (fitRows)
+        UI.xf = control(xf, 'crossfeed', L.xfeedSettings || 'Crossfeed Levels', L.crossfeedHelp);
+        UI.xfSeg = segment(UI.xf.c, XFEEDS.map(function (x) { return [x, XFEED_NAMES[x]]; }), function (v) { change('Crossfeed', v); }, true);
+        UI.xfSel = UI.xf.c.appendChild(make('select', 'xfsel'));
+        UI.xfSel.setAttribute('aria-label', L.crossfeed || 'Crossfeed');
+        XFEEDS.forEach(function (x) { var o = UI.xfSel.appendChild(make('option', null, XFEED_NAMES[x])); o.value = x; });
+        UI.xfSel.addEventListener('change', function () { change('Crossfeed', UI.xfSel.value); });
+
+        // Import: a headphone's AutoEQ filter, or a filter file. PEQ bands open the PEQ tab, waiting for its Save; a FIR
+        // file goes to the Convolution tab's list
+        var im = pane('import');
+        im.classList.add('controls', 'importpane');
+        UI.imOffNote = im.appendChild(make('div', 'note dspoffnote'));
+        UI.fileNote = im.appendChild(make('div', 'note filenote'));
+        var aeqName = L.aeqTitle || 'Headphone EQ (AutoEQ)';
+        UI.aeq = control(im, 'autoeq', aeqName, L.headphoneEqHelp);
+        UI.aeqInput = UI.aeq.c.appendChild(make('input', 'aeq'));
+        UI.aeqInput.type = 'text';
+        UI.aeqInput.autocomplete = 'off';
+        UI.aeqInput.spellcheck = false;
+        UI.aeqInput.placeholder = L.headphoneEqFind || 'Type headphone name (min. 2 chars)...';
+        UI.aeqInput.setAttribute('aria-label', aeqName);
+        UI.aeqList = im.appendChild(make('div', 'aeqlist hide'));
+        // off, the default: the headphone's FIR file; on: its parametric EQ, as PEQ bands
+        var usePeq = im.appendChild(make('label', 'aeqpeq'));
+        UI.aeqPeq = usePeq.appendChild(make('input'));
+        UI.aeqPeq.type = 'checkbox';
+        usePeq.appendChild(make('span', null, L.aeqUsePeq || 'Use PEQ bands instead of a FIR file'));
+        UI.aeqInput.addEventListener('focus', function () { aeqIndex(); });
+        UI.aeqInput.addEventListener('input', aeqSearchSoon);
+        // the arrow keys go through the list; Enter takes the headphone, Escape closes the list
+        im.addEventListener('keydown', function (e) {
+            var at = document.activeElement, list = Array.prototype.slice.call(UI.aeqList.children), i = list.indexOf(at);
+            if (at !== UI.aeqInput && i < 0) { return; }
+            if (e.key === 'Escape') { aeqShow([]); UI.aeqInput.focus(); return; }
+            if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !list.length) { return; }
+            e.preventDefault();
+            i += e.key === 'ArrowDown' ? 1 : -1;
+            (i < 0 ? UI.aeqInput : list[Math.min(i, list.length - 1)]).focus();
+        });
+        UI.drop = im.appendChild(make('div', 'drop'));
         UI.drop.appendChild(make('span', 'drop-t', L.dropZone || 'Drop a REW or FIR WAV file here'));
         UI.filePick = UI.drop.appendChild(make('input', 'hide'));
         UI.filePick.type = 'file';
@@ -898,42 +955,6 @@
             if (files && files.length > 1) { fileNote(L.fileOne || 'One file at a time'); }
             else if (files && files.length) { importFile(files[0]); }
         });
-        UI.fileNote = pq.appendChild(make('div', 'note filenote'));
-        UI.aeq = control(pq, 'autoeq', [L.headphoneEq || 'Headphone', L.headphoneEqExp || 'EQ'].join(' '), L.headphoneEqHelp);
-        UI.aeqInput = UI.aeq.c.appendChild(make('input', 'aeq'));
-        UI.aeqInput.type = 'text';
-        UI.aeqInput.autocomplete = 'off';
-        UI.aeqInput.spellcheck = false;
-        UI.aeqInput.placeholder = L.headphoneEqFind || 'Type headphone name (min. 2 chars)...';
-        UI.aeqInput.setAttribute('aria-label', [L.headphoneEq || 'Headphone', L.headphoneEqExp || 'EQ'].join(' '));
-        UI.aeqList = pq.appendChild(make('div', 'aeqlist hide'));
-        UI.aeqInput.addEventListener('focus', function () { aeqIndex(); });
-        UI.aeqInput.addEventListener('input', aeqSearchSoon);
-        UI.aeqInput.addEventListener('keydown', function (e) { if (e.key === 'Escape') { aeqShow([]); } });
-
-        // Convolution: the room-correction impulse (saves at once) and its strength
-        var cv = pane('conv');
-        cv.classList.add('controls');
-        UI.convOffNote = cv.appendChild(make('div', 'note dspoffnote'));
-        UI.fir = control(cv, 'fir', noColon(L.firFile || 'Load FIR File'), L.firHelp);
-        UI.firSel = UI.fir.c.appendChild(make('select', 'filter'));
-        UI.firSel.setAttribute('aria-label', noColon(L.firFile || 'Load FIR File'));
-        UI.firSel.addEventListener('change', function () { change('FIRWavFile', UI.firSel.value); });
-        slider(cv, 'FIRStrength', L.firStrength || 'FIR Strength', L.firStrengthHelp, 0, 100, 1, '', 100, false);
-        saveRow(cv, 'conv');
-
-        // Crossfeed: saves at once
-        var xf = pane('xfeed');
-        xf.classList.add('controls');
-        UI.xfOffNote = xf.appendChild(make('div', 'note dspoffnote'));
-        // "Crossfeed Levels" as the row's label with the five buttons beside it; where they don't fit (a phone, a
-        // 1024px landscape tablet), its dropdown instead (fitRows)
-        UI.xf = control(xf, 'crossfeed', L.xfeedSettings || 'Crossfeed Levels', L.crossfeedHelp);
-        UI.xfSeg = segment(UI.xf.c, XFEEDS.map(function (x) { return [x, XFEED_NAMES[x]]; }), function (v) { change('Crossfeed', v); }, true);
-        UI.xfSel = UI.xf.c.appendChild(make('select', 'xfsel'));
-        UI.xfSel.setAttribute('aria-label', L.crossfeed || 'Crossfeed');
-        XFEEDS.forEach(function (x) { var o = UI.xfSel.appendChild(make('option', null, XFEED_NAMES[x])); o.value = x; });
-        UI.xfSel.addEventListener('change', function () { change('Crossfeed', UI.xfSel.value); });
 
         // support: a plain link, no outside script
         var sup = make('div', 'support');
@@ -1353,8 +1374,8 @@
         UI.reset.disabled = false;
 
         // with the DSP off, every tab but Presets and Debug shows only "DSP is off for this player."
-        ['signal', 'dsp', 'src', 'pcm', 'dsd', 'peq', 'conv', 'xfeed'].forEach(function (k) { UI.panes[k].classList.toggle('dspoff', !dspOn); });
-        [UI.sgOffNote, UI.dspOffNote, UI.srcOffNote, UI.pcmOffNote, UI.dsdOffNote, UI.peqOffNote, UI.convOffNote, UI.xfOffNote].forEach(function (n) {
+        ['signal', 'dsp', 'src', 'pcm', 'dsd', 'peq', 'conv', 'xfeed', 'import'].forEach(function (k) { UI.panes[k].classList.toggle('dspoff', !dspOn); });
+        [UI.sgOffNote, UI.dspOffNote, UI.srcOffNote, UI.pcmOffNote, UI.dsdOffNote, UI.peqOffNote, UI.convOffNote, UI.xfOffNote, UI.imOffNote].forEach(function (n) {
             n.textContent = dspOn ? '' : (L.dspOffTab || '');
         });
         Object.keys(UI.sliders).forEach(function (k) { UI.sliders[k].ctl.row.classList.toggle('dimmed', !dspOn); });
@@ -1480,6 +1501,7 @@
             UI.saveRows[a].classList.toggle('hide', !want[a]);
             UI.saveRows[a].lastChild.disabled = !want[a];
         });
+        if (!want.peq) { UI.peqNote.textContent = ''; }   // an import's "press Save" is done with
         // Reset's row under the switches: only while its Save shows
         if (UI.dspActs) {
             UI.dspActs.classList.toggle('hide', !want.top);
@@ -1783,7 +1805,12 @@
     }
 
     // ---------------------------------------------------------------- filter files and AutoEQ
-    function fileNote(text) { if (UI && UI.fileNote) { UI.fileNote.textContent = text || ''; } }
+    // on the Import tab; peq: on the PEQ tab, where an import's bands are
+    function fileNote(text, peq) {
+        if (!UI || !UI.fileNote) { return; }
+        UI.fileNote.textContent = peq ? '' : text || '';
+        UI.peqNote.textContent = peq ? text || '' : '';
+    }
 
     // A dropped or chosen file: a .txt is REW's or AutoEQ's filter text, its bands (Preamp to 0) then waiting for Save;
     // a .wav goes to the server's impulse folder (the FIR list)
@@ -1823,8 +1850,9 @@
         PENDING.Filters = parsed.filters;
         PENDING.Preamp = 0;
         BAND = null;
-        fileNote(fmt(L.fileLoaded || '%s loaded', name));
+        fileNote(fmt(L.fileLoaded || '%s loaded. Check the bands, then press Save.', name), true);
         renderControls();
+        showTab('peq');
     }
 
     // a WAV to the impulse folder (the server cleans its name); the FIR list is then read again, and with pick, that
@@ -1835,7 +1863,8 @@
         if (file === '.wav') { file = 'audio_import.wav'; }
         return rpc(pid, ['squeezedsp.importwav', '_p0:' + name, '_p1:' + b64], 60000).then(function (r) {
             if (!r || num(r._success, 0) !== 1) { throw new Error('not imported'); }
-            fileNote(fmt(L.fileImported || '%s imported', file));
+            fileNote(fmt(pick ? L.firLoaded || '%s imported and in use. Change it on the Convolution tab.'
+                              : L.fileImported || '%s imported. Choose it on the Convolution tab.', file));
             if (pick) { FIR_PICK = { pid: pid, file: file }; }
             NEED.presets = true;
             schedule(0);
@@ -1876,17 +1905,19 @@
         });
     }
     // a headphone picked: its FIR WAV (48k, then 44.1k) is loaded for this player in place of the FIR there, and kept
-    // in the FIR folder to swap back; its ParametricEQ.txt only when it has no WAV
+    // in the FIR folder to swap back; its ParametricEQ.txt when PEQ is ticked, or when it has no WAV
     function aeqPick(e) {
         if (typeof AutoEQIndex === 'undefined' || !AutoEQIndex.fetchBest) { return; }
         var note = UI.aeq.note;
         note.textContent = fmt(L.aeqFetch || 'Downloading %s', e.name);
-        AutoEQIndex.fetchBest(e).then(function (best) {
+        AutoEQIndex.fetchBest(e, UI.aeqPeq.checked).then(function (best) {
             if (!best) { note.textContent = fmt(L.aeqNone || 'No filter found for %s', e.name); return; }
             note.textContent = '';
             var name = AutoEQIndex.fileName(e, best.type === 'wav' ? 'wav' : 'txt');
             if (best.type === 'wav') {
-                ask((L.wavAsk || 'Import the filter impulse response file:') + '\n' + name,
+                var now = firValue(String((client() || {}).FIRWavFile || '-'));
+                ask((L.wavAsk || 'Import the filter impulse response file:') + '\n' + name
+                    + (now === '-' ? '' : '\n\n' + fmt(L.firReplaces || 'It replaces the filter in use: %s', baseName(now))),
                     [['load', L.load || 'Load'], ['cancel', L.cancel || 'Cancel']]).then(function (v) {
                     if (v !== 'load') { return; }
                     var rd = new FileReader();

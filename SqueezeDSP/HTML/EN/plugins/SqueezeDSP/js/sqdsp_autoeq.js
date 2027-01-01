@@ -131,20 +131,21 @@ function parseLine(line) {
      * phase 48000Hz.wav", "... 44100Hz.wav", "<name> ParametricEQ.txt", in selectBestFile's order), with no
      * api.github.com call (limited to 60 an hour per address). Only when none is there is the folder listed through the
      * API. Resolves with { type: 'wav' | 'peq', blob } or null (nothing usable); rejects on a failed download.
+     * peqOnly: only the ParametricEQ.txt, for PEQ bands.
      */
-    function fetchBest(entry) {
+    function fetchBest(entry, peqOnly) {
         const dec   = function (t) { try { return decodeURIComponent(t); } catch (e) { return t; } };
         const parts = String(entry.path).split('/').map(dec);
         const dir   = RAW_BASE + parts.map(encodeURIComponent).join('/') + '/';
         const head  = parts[parts.length - 1];
         const tries = [[head + ' minimum phase 48000Hz.wav', 'wav'], [head + ' minimum phase 44100Hz.wav', 'wav'],
-                       [head + ' ParametricEQ.txt', 'peq']];
+                       [head + ' ParametricEQ.txt', 'peq']].filter(t => !peqOnly || t[1] === 'peq');
         let i = 0;
         function viaApi() {
             return new Promise(function (resolve, reject) {
                 listFiles(entry.path, function (files, err) {
                     if (err || !files) { reject(err || new Error('no file list')); return; }
-                    const best = selectBestFile(files);
+                    const best = selectBestFile(peqOnly ? files.filter(f => !/\.wav$/i.test(f.name)) : files);
                     if (!best) { resolve(null); return; }
                     fetch(best.fileObj.download_url)
                         .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
