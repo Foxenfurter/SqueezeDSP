@@ -25,15 +25,52 @@ PLUGIN_SQUEEZEDSP_EXACTLENGTH_HELP
 	EN	Helps a UPnP or bridged player that gets stuck at the end of a track.
 
 PLUGIN_SQUEEZEDSP_OUTPUT
-	EN	Output
+	EN	Format
 
 PLUGIN_SQUEEZEDSP_OUTPUT_HELP
-	EN	FLAC 24-bit: works with every player.
-		WAV 24-bit: for a player that reads a WAV header (squeezelite with -W).
+	EN	What SqueezeDSP sends to the player. Only the formats it takes are shown.
+		FLAC: no loss, and the least network traffic of the two that lose nothing.
+		WAV or PCM: no loss, and less work for the server and player.
+		MP3: 320 kbps, for players that take nothing better.
 
-PLUGIN_SQUEEZEDSP_OUTPUT_WAV_HELP
-	EN	A WAV stream stops at 4 GB, so long tracks at high rates won't fit:
-		about 15 min at 768 kHz, 31 min at 384 kHz, 62 min at 192 kHz.
+PLUGIN_SQUEEZEDSP_OUTPUT_BITS
+	EN	Bit depth
+
+PLUGIN_SQUEEZEDSP_OUTPUT_BITS_HELP
+	EN	Players do not report their bit depth. Choose 16-bit if yours takes no more.
+
+PLUGIN_SQUEEZEDSP_OUTPUT_BITS_PCM
+	EN	PCM matches the input.
+
+PLUGIN_SQUEEZEDSP_OUTPUT_MODE
+	EN	Sample rate
+
+PLUGIN_SQUEEZEDSP_OUTPUT_MODE_HELP
+	EN	Match input: each track keeps its own rate, or the nearest the player and format can take. Best for most.
+		Highest: each track is raised to the highest multiple of its own rate that they can take.
+		Fixed: every track is resampled to one rate, for systems that handle rate changes badly.
+		Highest and Fixed can need a lot more processing, so take care on a small server such as a Raspberry Pi.
+
+PLUGIN_SQUEEZEDSP_OUTPUT_MATCH
+	EN	Match input
+
+PLUGIN_SQUEEZEDSP_OUTPUT_HIGHEST
+	EN	Highest
+
+PLUGIN_SQUEEZEDSP_OUTPUT_FIXED
+	EN	Fixed
+
+PLUGIN_SQUEEZEDSP_OUTPUT_RATE
+	EN	Fixed rate
+
+PLUGIN_SQUEEZEDSP_OUTPUT_RATE_HELP
+	EN	Every track is sent at this rate. Only the rates that the player and format take are shown.
+
+PLUGIN_SQUEEZEDSP_OUTPUT_PLAYER
+	EN	This player takes: %s
+
+PLUGIN_SQUEEZEDSP_OUTPUT_UPTO
+	EN	up to %s
 
 PLUGIN_SQUEEZEDSP_UPSAMPLE_NO_REDUCED
 	EN	Not for a smaller stream (MP3, Opus or Ogg Vorbis).
@@ -117,7 +154,7 @@ PLUGIN_SQUEEZEDSP_XFEED_SETTINGS
 	EN	Crossfeed Levels
 
 PLUGIN_SQUEEZEDSP_LIVE_TAB_PCM
-	EN	PCM
+	EN	Output
 
 PLUGIN_SQUEEZEDSP_LIVE_TAB_DSD
 	EN	DSD
@@ -205,10 +242,10 @@ PLUGIN_SQUEEZEDSP_SRC_FILTER_XLONG
 	EN	Extra-long
 
 PLUGIN_SQUEEZEDSP_PCM_PROC
-	EN	PCM Processing Settings
+	EN	Output
 
 PLUGIN_SQUEEZEDSP_PCM_PROC_HELP
-	EN	What a PCM stream goes out as: FLAC or WAV.
+	EN	The format, bit depth and sample rate sent to the player.
 
 PLUGIN_SQUEEZEDSP_DSD_PROC
 	EN	DSD Processing Settings
@@ -665,7 +702,7 @@ PLUGIN_SQUEEZEDSP_RG_MODE_HELP
 		Track only or Album only: always that one.
 
 PLUGIN_SQUEEZEDSP_DSD_OUT_HELP
-	EN	DSD to PCM: plays as PCM, in the PCM tab's format.
+	EN	DSD to PCM: plays as PCM, in the Output tab's format.
 		DSD to DSD: through the DSP and made into DSD again at its own rate, for a player that plays DSD natively.
 
 PLUGIN_SQUEEZEDSP_DSD_CUTOFF_HELP

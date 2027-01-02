@@ -108,7 +108,7 @@ var SqdspPath = (function () {
         if (figures) {
             var r = p.resampler;
             if (r && r.tool === 'rate') {
-                // the source's rate is more than the player or the format takes
+                // the source's rate is more than the player or the format takes, or another was chosen (the Output tab)
                 row('up', rate(r.from) + ' → ' + rate(r.target));
             } else if (r && r.tool === 'engine') {
                 // the converter to DSD: the engine upsampled the track itself, with the filter for its rate

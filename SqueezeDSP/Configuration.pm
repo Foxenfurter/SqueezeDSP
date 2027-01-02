@@ -4,9 +4,10 @@ use File::Spec::Functions qw(:ALL);
 use Slim::Player::TranscodingHelper;
 use Plugins::SqueezeDSP::Utils;
 use Plugins::SqueezeDSP::TemplateConfig;
+use Plugins::SqueezeDSP::Output;
 my %_initInProgress = ();
 
-# The state of a player whose section has no rules. Otherwise it is the name of its main template
+# The state of a player whose section has no rules. Otherwise it is the names of its templates, such as FLAC_WAV_MP3
 use constant STATE_OFF => 'off';
 
 my %_ourRules;          # our commands, by profile. They are not in LMS's table, see reloadOwnRules
@@ -137,9 +138,9 @@ sub initConfiguration {
 		my $state = clientState($client);
 		print $out "# #$Plugins::SqueezeDSP::Plugin::confBegin#rev:$Plugins::SqueezeDSP::Plugin::myconfigrevision#client:$clientID#state:$state# ***** BEGIN AUTOMATICALLY GENERATED SECTION - DO NOT EDIT ****\n";
 
-		# No rules with the DSP off: LMS then plays as if the plugin were absent.
-		# MP3 is for players, or sync groups, that take nothing better
-		my @formats = $state eq STATE_OFF ? () : ( $state, 'MP3' );
+		# No rules with the DSP off: LMS then plays as if the plugin were absent. Otherwise every format the
+		# player takes, as the user can choose one, and a sync group needs one that they all take
+		my @formats = $state eq STATE_OFF ? () : split( /_/, $state );
 
 		# Generate and print a template for each format
 		foreach my $fmt (@formats) {
@@ -178,7 +179,8 @@ sub clientState {
     my $client = shift;
     my $settings = Plugins::SqueezeDSP::Utils::LoadJSONFile( Plugins::SqueezeDSP::Utils::getPrefFile($client) ) || {};
     return STATE_OFF unless ( $settings->{Client}->{Bypass} // '' ) eq '0';
-    return ( $client->contentTypeSupported('flc') && $client->model() ne 'softsqueeze' ) ? 'FLAC24' : 'WAV16';
+    my %template = ( flc => 'FLAC', wav => 'WAV', pcm => 'PCM', mp3 => 'MP3' );
+    return join( '_', map { $template{$_} } Plugins::SqueezeDSP::Output::playerFormats($client) );
 }
 
 # Whether the DSP is on for what this player plays. A sync group uses its master's setting
@@ -216,7 +218,10 @@ sub installRuleHook {
 
         $type ||= Slim::Music::Info::contentType( $song->currentTrack() );
         my $format = _ourFormat( $client, $type );
-        return $origGetConvert->(@_) unless $format;
+        unless( $format ) {
+            Plugins::SqueezeDSP::Output::forget($client);
+            return $origGetConvert->(@_);
+        }
 
         # $need is passed as a copy, because LMS adds to it
         # Put our rules in the table, and take the others for this source and format out, for this one call
@@ -248,6 +253,7 @@ sub installRuleHook {
 
         # None of our rules can take this stream, such as remote DSD. Better played without the DSP than not at all
         if( !$transcoder && !@{ $need || [] } && !_otherFormatToTry( $client, $song, $type ) ) {
+            Plugins::SqueezeDSP::Output::forget($client);
             ( $transcoder, $error ) = $origGetConvert->(@_);
             $Plugins::SqueezeDSP::Plugin::log->warn("No DSP rule can take this $type stream, so it plays without the DSP") if $transcoder;
         }
@@ -273,13 +279,14 @@ sub _otherFormatToTry {
     return scalar grep { $_ ne $type && _ourFormat( $client, $_ ) } keys %{ $track->processors() || {} };
 }
 
-# The best format we have a rule for that the whole sync group takes, or undef. With the DSP off there is none.
+# The chosen format, or else the best one, that we have a rule for and the whole sync group takes; or undef. With the
+# DSP off there is none.
 sub _ourFormat {
     my ( $client, $type ) = @_;
     my $id = $client->id();
-    my @ours = grep { exists $_ourRules{"$type-$_-*-$id"} } qw(flc wav mp3);
+    my @ours = grep { exists $_ourRules{"$type-$_-*-$id"} } Plugins::SqueezeDSP::Output::preference($client);
     return unless @ours;
-    my %takes = map { $_ => 1 } Slim::Player::CapabilitiesHelper::supportedFormats($client);
+    my %takes = map { $_ => 1 } Plugins::SqueezeDSP::Output::groupFormats($client);
     return ( grep { $takes{$_} } @ours )[0];
 }
 

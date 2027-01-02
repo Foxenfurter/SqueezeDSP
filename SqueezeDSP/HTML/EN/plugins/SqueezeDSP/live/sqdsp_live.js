@@ -183,10 +183,12 @@
     var FILTER_DEFAULTS = { UpsampleFilterCD: 'short-int80', UpsampleFilterHiRes: 'short-lin',
                             UpsamplePCMFilterCD: 'short-int80', UpsamplePCMFilterHiRes: 'short-lin' };
     // the tabs, in order
-    var TABS = ['signal', 'presets', 'dsp', 'src', 'pcm', 'dsd', 'peq', 'conv', 'xfeed', 'import', 'debug'];
-    // tabs for what this engine can't do yet: upsampling, a choice of output, native DSD. Built, as the rest of the
+    var TABS = ['signal', 'presets', 'dsp', 'src', 'dsd', 'peq', 'conv', 'xfeed', 'import', 'pcm', 'debug'];
+    // tabs for what this engine can't do yet: upsampling, native DSD. Built, as the rest of the
     // page expects them, but never shown
-    var HIDDEN_TABS = ['src', 'pcm', 'dsd'];
+    var HIDDEN_TABS = ['src', 'dsd'];
+    // the Output tab's sample rates
+    var OUTPUT_RATES = [44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000, 705600, 768000];
     var TAB = null;         // the tab shown
     // DSD out's DSP rate (DSDOutDSP): DXD, 176.4k, or native (a DSF's own DSD rate); native's integrator
     // (DSDIntegrator), as the engine names them
@@ -285,7 +287,9 @@
                 // LMS's "Prefer native format", which SqueezeDSP needs off (older server: none)
                 preferNative: num(r.prefer_native, 0) === 1,
                 // the engine's debug log, for every player (older server: none)
-                debugLog: num(r.debug_log, 0) === 1
+                debugLog: num(r.debug_log, 0) === 1,
+                // what the player, or its sync group, takes (Output.pm; older server: none)
+                output: r.output || null
             };
             renderNative();
             // a change of ours went out after this was asked for, or is still going out: ignore this read
@@ -605,6 +609,18 @@
         save();
     }
 
+    // the same for the Output tab, whose settings are beside Client, as a preset does not hold them (Output.pm).
+    // fixedRate: also saved, if given
+    function changeOutput(key, value, fixedRate) {
+        if (!client()) { return; }
+        if (!DATA.Environment || typeof DATA.Environment !== 'object') { DATA.Environment = {}; }
+        DATA.Environment[key] = value;
+        if (fixedRate) { DATA.Environment.SampleRate = fixedRate; }
+        GEN++;
+        renderControls();
+        save();
+    }
+
     // ---------------------------------------------------------------- building the page
     function build() {
         var app = $('app');
@@ -670,7 +686,7 @@
         bar.setAttribute('role', 'tablist');
         UI.tabs = {};
         UI.panes = {};
-        var names = { signal: L.tabSignal || 'Signal', presets: L.presets || 'Presets', dsp: L.tabDsp || 'DSP', src: L.tabSrc || 'SRC', pcm: L.tabPcm || 'PCM',
+        var names = { signal: L.tabSignal || 'Signal', presets: L.presets || 'Presets', dsp: L.tabDsp || 'DSP', src: L.tabSrc || 'SRC', pcm: L.tabPcm || 'Output',
                       dsd: L.tabDsd || 'DSD', peq: L.tabPeq || 'PEQ', conv: L.tabConv || 'Convolution', xfeed: L.tabXfeed || 'Crossfeed', 'import': L.tabImport || 'Import', debug: L.debugLog || 'Debug' };
         // each tab's full name and help, on hover
         function both(name, help) { return [name, help].filter(Boolean).join('\n'); }
@@ -811,14 +827,25 @@
         filterGroups(UI.dsdOpts, [['UpsampleFilterCD', L.filterCd || 'Filter, 44.1/48 kHz', L.filterCdHelp],
                                   ['UpsampleFilterHiRes', L.filterHiRes || 'Filter, HiRes', L.filterHiResHelp]], true);
 
-        // PCM Processing: the output (its resampler's filters are on the SRC tab)
+        // Output: the format, bit depth and highest sample rate sent to the player. Only what it takes is offered
         var pp = pane('pcm');
         pp.classList.add('controls');
         UI.pcmOffNote = pp.appendChild(make('div', 'note dspoffnote'));
-        UI.out = control(pp, 'output', L.output || 'Output', L.outputHelp);
-        UI.outSeg = segment(UI.out.c, [['FLAC', 'FLAC 24-bit'], ['PCM', 'WAV 24-bit']],
-                            function (v) { change('OutputFormat', v); });
-        tip(UI.outSeg.PCM, L.outputWavHelp);   // WAV's 4 GB limit, on the WAV button
+        UI.out = control(pp, 'output', L.output || 'Format', L.outputHelp);
+        UI.outSeg = segment(UI.out.c, [['FLAC', 'FLAC'], ['WAV', 'WAV'], ['MP3', 'MP3']],
+                            function (v) { changeOutput('OutputFormat', v); });
+        UI.outBits = control(pp, 'outputbits', L.outputBits || 'Bit depth', L.outputBitsHelp);
+        UI.outBitsSeg = segment(UI.outBits.c, [['16', '16-bit'], ['24', '24-bit']],
+                                function (v) { changeOutput('BitDepth', Number(v)); });
+        UI.outMode = control(pp, 'outputmode', L.outputMode || 'Sample rate', L.outputModeHelp);
+        UI.outModeSeg = segment(UI.outMode.c, [['match', L.outputMatch || 'Match input'], ['highest', L.outputHighest || 'Highest'],
+                                               ['fixed', L.outputFixed || 'Fixed']],
+                                function (v) { changeOutput('RateMode', v, v === 'fixed' ? Number(UI.outRateSel.value) : 0); });
+        UI.outRate = control(pp, 'outputrate', L.outputRate || 'Fixed rate', L.outputRateHelp);
+        UI.outRateSel = UI.outRate.c.appendChild(make('select', 'filter'));
+        UI.outRateSel.setAttribute('aria-label', L.outputRate || 'Fixed rate');
+        UI.outRateSel.addEventListener('change', function () { changeOutput('RateMode', 'fixed', Number(UI.outRateSel.value)); });
+        UI.outNote = pp.appendChild(make('div', 'note'));
 
         // DSD Processing: the output (with the converter off), the decoder, the encoder
         var dp = pane('dsd');
@@ -1295,6 +1322,53 @@
             function () { return loadSettings(); }).then(renderNative, renderNative);
     }
 
+    // The Output tab. can: what the player takes, { formats: 'flc,wav,mp3', auto, bits, rate, max_flc ... }
+    function renderOutput(can) {
+        [UI.out, UI.outBits, UI.outMode, UI.outRate].forEach(function (x) { x.row.classList.toggle('hide', !can); });
+        UI.outNote.textContent = '';
+        if (!can) { return; }
+        var env = DATA.Environment || {}, takes = String(can.formats || '').split(',');
+        // PCM is a WAV without its header, for the few players that take only that: one choice, by the name that fits
+        var wav = takes.indexOf('pcm') >= 0 ? 'pcm' : 'wav';
+        var codes = { FLAC: 'flc', WAV: wav, MP3: 'mp3' };
+        var code = codes[String(env.OutputFormat || '').toUpperCase()];
+        if (takes.indexOf(code) < 0) { code = can.auto; }
+        var format = Object.keys(codes).filter(function (f) { return codes[f] === code; })[0];
+        setSegment(UI.outSeg, format);
+        Object.keys(codes).forEach(function (f) { UI.outSeg[f].classList.toggle('hide', takes.indexOf(codes[f]) < 0); });
+        UI.outSeg.WAV.textContent = wav.toUpperCase();
+
+        // PCM goes out at the source's own depth, as that is what LMS tells the player to expect
+        var top = num(can.bits, 24), pcm = code === 'pcm';
+        UI.outBits.row.classList.toggle('hide', code === 'mp3');
+        UI.outBitsSeg['24'].classList.toggle('hide', top < 24);
+        setSegment(UI.outBitsSeg, pcm ? '' : Math.min(top, num(env.BitDepth, 24) === 16 ? 16 : 24), pcm ? ['16', '24'] : []);
+        UI.outBits.note.textContent = pcm ? (L.outputBitsPcm || 'PCM matches the input.') : '';
+
+        // only the rates that the player and the format both take
+        var limit = num(can['max_' + code], 48000), chosen = num(env.SampleRate, 0);
+        var rates = OUTPUT_RATES.filter(function (r) { return r <= limit; });
+        var mode = env.RateMode === 'highest' || (env.RateMode === 'fixed' && chosen) ? env.RateMode : 'match';
+        setSegment(UI.outModeSeg, mode);
+        // one chosen for another format, or before a sync, shows as what it becomes: the highest it can be in its family.
+        // None chosen yet: 96 kHz, as higher ones are a lot of work for a small server
+        if (OUTPUT_RATES.indexOf(chosen) < 0) { chosen = 96000; }
+        while (chosen > limit && chosen > 48000) { chosen /= 2; }
+        if (rates.indexOf(chosen) < 0) { chosen = rates[rates.length - 1]; }
+        var sel = UI.outRateSel;
+        if (document.activeElement !== sel || sel.dataset.rates !== rates.join()) {
+            sel.textContent = '';
+            rates.forEach(function (r) { sel.appendChild(make('option', null, rate(r))).value = String(r); });
+            sel.dataset.rates = rates.join();
+        }
+        sel.value = String(chosen);
+        sel.disabled = mode !== 'fixed';
+
+        var names = { flc: 'FLAC', wav: 'WAV', pcm: 'PCM', mp3: 'MP3' };
+        UI.outNote.textContent = fmt(L.outputPlayer || 'This player takes: %s', takes.map(function (t) { return names[t]; })
+            .concat(num(can.rate, 0) ? fmt(L.outputUpTo || 'up to %s', rate(num(can.rate, 0))) : []).join(', '));
+    }
+
     function renderControls() {
         NOTE();
         if (!UI) { return; }
@@ -1333,10 +1407,7 @@
             if (document.activeElement !== UI.filters[key]) { UI.filters[key].value = filterOf(c, key); }
         });
 
-        // PCM processing: the output (every track's, except with the converter to DSD)
-        var pcm = c.OutputFormat === 'PCM' && can.wavOk;
-        setSegment(UI.outSeg, pcm ? 'PCM' : 'FLAC', can.wavOk ? [] : ['PCM']);
-        UI.out.row.classList.toggle('overridden', mode === 'dsd');
+        renderOutput(can.output);
 
         // DSD processing: the output, only with the converter off; a player that can't take DSD gets PCM; the decoder;
         // the encoder

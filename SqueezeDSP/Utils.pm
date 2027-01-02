@@ -109,11 +109,20 @@ sub delPref {
     $prefs->client($client)->remove($prefName) if $prefs->client($client)->exists($prefName);
 }
 
-#much easier to simply copy the existing config to the preset location.
+# What the player is, see Output.pm, or undef. It is not part of a preset
+sub getEnvironment {
+    my $client = shift;
+    my $environment = (LoadJSONFile(getPrefFile($client)) || {})->{Environment};
+    return ref $environment eq 'HASH' ? $environment : undef;
+}
+
+#the existing config without the player's output settings
 sub savePreset {
     my ($client, $myPresetFile) = @_;
-    my $SourceFile = getPrefFile($client);
-    copy($SourceFile, $myPresetFile) or do { 
+    my $settings = LoadJSONFile(getPrefFile($client));
+    delete $settings->{Environment} if $settings;
+    my $fh;
+    ($settings && open($fh, '>', $myPresetFile) && print($fh JSON::XS->new->utf8->pretty->encode($settings)) && close($fh)) or do {
         oops($client, undef, "Preferences could not be saved to $myPresetFile.");
         return 0;
     };

@@ -2,11 +2,11 @@ package Plugins::SqueezeDSP::Status;
 # What the settings page's Signal tab shows: the playing track, and what our stream of it goes through.
 # It comes from the command that LMS built for the stream, so it is what actually runs.
 use strict;
-use List::Util qw(min);
 use Scalar::Util qw(refaddr weaken);
 
 use Slim::Control::Request;
 use Slim::Player::Client;
+use Plugins::SqueezeDSP::Output;
 
 # By player id, the last streams of ours: { song, source, resampler, output }. LMS streams the next track while one still
 # plays, so there can be two
@@ -29,32 +29,21 @@ sub streamStart {
     return;
 }
 
-# The same choice of rate as outputRate in foxLyrionDSP, and MP3SampleRate in foxAudioLib
 sub _describe {
     my ($transcoder, $command) = @_;
     # a file's name comes before the engine's own options, so take the last match
     my ($format) = $command =~ /.*\s--formatout=(\w+)/s;
     my ($bits)   = $command =~ /.*\s--bitsout=(\d+)/s;
     my ($max)    = $command =~ /.*\s--maxSampleRate=(\d+)/s;
+    my ($mode)   = $command =~ /.*\s--ratemode=(\w+)/s;
     my ($codec)  = ($transcoder->{profile} // '') =~ /^(?:SqueezeDSP:)?(\w+)-/;
 
-    # what the engine reads: the source's rate, unless the decoder changes it
     my $source = $transcoder->{sampleRate};
-    my $in     = $source;
-    if ($transcoder->{command} =~ /\s-ar\s+(\d+)\s/) {
-        $in = $1;
-    } elsif ($transcoder->{command} =~ /\[faad\]/ && $source <= 24000) {
-        $in = $source * 2;
-    }
-
-    my ($rate, $output);
-    if ($format eq 'MP3') {
-        $rate   = $in % 11025 == 0 || ($max && $max < 48000) ? 44100 : 48000;
-        $output = { format => 'MP3', kbps => 320, rate => $rate };
-    } else {
-        $rate   = min($in, $format eq 'FLC' ? 384000 : (), $max || ());
-        $output = { format => $format eq 'FLC' ? 'FLAC' : $format, bits => $bits + 0, rate => $rate + 0 };
-    }
+    my $in     = Plugins::SqueezeDSP::Output::decodedRate($transcoder);
+    my $rate   = Plugins::SqueezeDSP::Output::outputRate($in, $max, $format, $mode);
+    my $output = $format eq 'MP3'
+        ? { format => 'MP3', kbps => 320, rate => $rate + 0 }
+        : { format => $format eq 'FLC' ? 'FLAC' : $format, bits => $bits + 0, rate => $rate + 0 };
 
     return {
         source => { type => $codec, rate => $source + 0 },

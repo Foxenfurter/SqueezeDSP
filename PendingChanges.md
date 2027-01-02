@@ -184,7 +184,7 @@ Also check that:
 
 ## Bring over the remaining changes from Simon Arnold's fork
 
-**Status:** in progress. P0 to P7, E1, E3, G1, G2 and N1 are done, and the fork's settings page has replaced ours. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
+**Status:** in progress. P0 to P8, E1, E3, G1, G2 and N1 are done, and the fork's settings page has replaced ours. The rest is not started. P1 to P5 were merged on 2027-01-01 in pull request #27.
 
 **Live checks so far:** one Windows player with C-3PO installed. Synced players and the Pi are not tested, including the Pi's CPU use with E1, G1 and G2. On the Pi, check that LMS can write to the plugin folder, as the conf is now replaced and not edited in place.
 
@@ -270,7 +270,7 @@ Measured by hand on 2027-01-01. Compare engine changes (E1, F1, F2, G1, G2, U1, 
 | P5 | Validate number boxes | P0 |
 | P6 | REW and AutoEQ import | P0 |
 | P7 | Small plugin fixes | P0 |
-| P8 | Environment section, output format per player (ours) | P3 |
+| P8 | Output tab: format, bit depth and sample rate per player (ours) | P3 |
 | E1 | ReplayGain level measured over the audio band | P0 |
 | E3 | Read 32-bit whole-number audio, drop sox from the SpotOn rules (ours) | P0, P2 |
 | F1 | Built-in FLAC encoder, replacing sox (ours) | P0 |
@@ -280,7 +280,7 @@ Measured by hand on 2027-01-01. Compare engine changes (E1, F1, F2, G1, G2, U1, 
 | N1 | Show the applied ReplayGain in Now Playing | G1 |
 | S1 | The fork's settings page in place of ours | P5, P6, P7 |
 | U1 | Upsampling option | P3, G1 |
-| X1 | 24-bit WAV output with exact length | P8, G2 |
+| X1 | Exact length for WAV output | P8, G2 |
 
 The FIR boost warning above is independent.
 
@@ -403,30 +403,28 @@ The FIR boost warning above is independent.
   - Ours: `logsummaryQuery` reads only the last 1 MB of the log, as the page asks for it every 15 seconds.
 - **Checked:** the switch changes `SqueezeDSP_config.json` both ways; deleting the active preset clears it; Material 6.6.0 lists the entry; the server stops without errors. Not clicked in Material itself.
 
-#### [ ] P8. Environment section, output format per player
+#### [x] P8. Output tab: format, bit depth and sample rate per player
 
 Our own addition, not from the fork, so there is no diff.
 
-- **Files:** `SqueezeDSP/Configuration.pm`, `SqueezeDSP/UI_Functions.pm`, `SqueezeDSP/Utils.pm`, `SqueezeDSP/strings.txt`, `SqueezeDSP/Page.pm` and `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/live/sqdsp_live.js`
-- **Depends on:** P3 (`clientState` picks the rules from the format, and `$client->formats()` is the player's real list)
-- **Data:** a new top-level section in the player's `.settings.json`, beside `Client`. `Client` is how it sounds; `Environment` is what the player is. More fields will follow, so the code must accept missing and unknown ones.
+- **Files:** `SqueezeDSP/Output.pm` (new), `SqueezeDSP/Configuration.pm`, `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/Plugin.pm`, `SqueezeDSP/Status.pm`, `SqueezeDSP/UI_Functions.pm`, `SqueezeDSP/Utils.pm`, `SqueezeDSP/Page.pm`, `SqueezeDSP/strings.txt`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/live/sqdsp_live.js`, `foxLyrionDSP/LyrionDSPProcessAudio/resample.go`, `LyrionDSPProcessAudio.go` and `SqueezeDSP/Bin/publish*/`
+- **Depends on:** P3
+- **Status:** done on 2027-01-01. Tested against a separate LMS 9.0.3 on Windows with simulated players, and in Edge. Not tested on a real player, the Pi, or a UPnP bridge.
+- **Settings:** in the player's settings file, beside `Client`, and not part of a preset:
   ```json
-  "Environment": {
-      "OutputFormat": "auto",
-      "Capabilities": { "Model": "squeezelite", "Formats": ["flc", "mp3"], "MaxSampleRate": 192000 }
-  }
+  "Environment": { "OutputFormat": "auto", "BitDepth": 24, "RateMode": "match", "SampleRate": 0 }
   ```
-- **Change, server:**
-  - Fill in `Capabilities` when a player connects, and write the file only if something changed. A new file time makes the engine rebuild its saved filter.
-  - `OutputFormat` is `auto` (today's choice), `FLAC`, `WAV16` or `MP3`. `clientState` uses it, so a change rewrites the rules. Fall back to `auto` if the player cannot take the format.
-  - Keep `Environment` out of presets. `savePreset` and `readPresetSettings` copy the whole file, so a preset would carry one player's format to another: remove it on save, and restore the player's own on load.
-  - In `saveallCommand`, keep the server's `Capabilities`, as the open page may hold old ones.
-- **Change, page** (`live/sqdsp_live.js`)**:**
-  - The `pcm` tab already holds the fork's output format controls, saved in `Client`. Take it out of `HIDDEN_TABS`, read and write `Environment.OutputFormat` instead, and offer only what the player supports.
-  - Show the capabilities as read-only text.
-  - Reset only replaces `Client`, so check that it leaves `Environment` alone.
-- **Engine:** no change. It reads only `Client`, and the rule passes `--formatout`.
-- **Verify:** change the format while playing and check `--formatout` in the log. Save a preset on one player and load it on another: the second keeps its own format. Press Reset: the format stays. Open a player whose file has no `Environment`.
+  - `OutputFormat` is `auto`, `FLAC`, `WAV` or `MP3`. `auto` is the first of FLAC, WAV and MP3 that the player takes, and is used if the player cannot take the chosen one.
+  - `RateMode` is `match`, `highest` or `fixed`. `match` keeps the track's rate if the player and format take it. `highest` raises each track to the highest multiple of 44.1 or 48 kHz in its own family that they take. `fixed` resamples every track to `SampleRate`.
+  - The page offers only the rates that the player and format both take. A fixed rate that no longer fits, as in a sync group, drops to the highest in its family that does.
+  - The engine gets `--maxSampleRate` with `--ratemode`, so the plugin and engine must ship together.
+- **Cost:** convolution runs at the output rate. CPU seconds per minute of music on the Windows PC, 265 ms FIR, WAV output: 44.1 kHz unchanged 0.33, to 88.2 kHz 1.0, to 176.4 kHz 1.9, to 192 kHz 2.2, to 768 kHz 8.2. Not measured on the Pi 3B.
+- **Limits by format:** FLAC 352.8/384 kHz, WAV 705.6/768 kHz, MP3 44.1/48 kHz. A track over the limit goes to the highest rate in its own family, so 705.6 kHz to FLAC is 352.8, not 384 kHz as before.
+- **Player limits:** read from LMS each time, for the whole sync group, and not saved. LMS is not told a player's bit depth, so the user chooses; only the first Squeezebox and the SliMP3 are held to 16 bit.
+- **Rules:** each player has rules for every format it takes. Depth and rate are put into the command as a stream starts, so changing them does not rewrite the conf.
+- **WAV announcement:** LMS tells the player the track's own depth, rate and byte order, not those of our stream, which plays as noise on a player that goes by them. `installAnnounceHook` corrects the message. LMS has no code above 384 kHz, so higher rates depend on the player reading the WAV header.
+- **PCM:** offered in place of WAV to players that list `pcm` but not `wav`. It keeps the input's depth, up to 384 kHz, and is never chosen automatically.
+- **Changed for players without FLAC:** their WAV is now 24 bit by default. It was 16.
 
 ### Engine slices
 
@@ -535,7 +533,7 @@ Our own addition, not from the fork, so there is no diff.
 
 - **Files:** `SqueezeDSP/Page.pm`, `SqueezeDSP/Status.pm` (ours, smaller than the fork's), `SqueezeDSP/strings.txt`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/live/` and the `sqdsp_*.js` files in `js/`. The old `index.html`, `restart.html`, `css/sqdsp_all.css`, their scripts and the unused `Settings.pm` are removed.
 - **Status:** done on 2027-01-01. Tested in Edge, wide and phone-sized, against a test LMS with two stand-in players. Not tested: Firefox, Safari, real phones, inside Material, Linux.
-- **Hidden until the engine supports them:** the Upsampling, output format and DSD tabs (`HIDDEN_TABS` in `sqdsp_live.js`), and the Processing speed and Exact length rows. Show each again with its slice: U1, P8 and X1, or the parked items.
+- **Hidden until the engine supports them:** the Upsampling and DSD tabs (`HIDDEN_TABS` in `sqdsp_live.js`), and the Processing speed and Exact length rows. Show each again with its slice: U1 and X1, or the parked items.
 - **Kept ours:** Balance reaches +/-40 (the fork stops at 12), the number checks from P5, the plugin name, the wiki and Ko-fi links. Left out: the filter guide (`filters.html`), and the fork's raw log and benchmark pages.
 - **Import tab (ours):** the AutoEQ search and the file drop area have their own tab, as the fork's PEQ tab cut them off in narrow windows. A headphone is loaded as a FIR file, or as PEQ bands if the box is ticked. PEQ bands open the PEQ tab and wait for Save. The prompt names the FIR file it replaces.
 - **Signal path:** `Status.pm` reads the source, output and resampling from the command LMS builds at stream start. It has no real output rate for LMS 9.2's Now Playing; that is still parked.
@@ -552,11 +550,12 @@ Our own addition, not from the fork, so there is no diff.
   git diff --ignore-space-at-eol a11e1c9:LyrionDSPSettings/LyrionDSPSettings.go 9c9ab1d:engine/foxLyrionDSP/LyrionDSPSettings/LyrionDSPSettings.go
   ```
 - **Depends on:** P3, G1
+- **Partly done:** P8 raises tracks to the player's highest rate or to a fixed one, with the filter already in the engine. What is left is the choice of filter.
 - **Change:** `--upsample` and `--upfilter` take each track to the player's best rate with a chosen filter. The resampler is already here; this adds the options, rules and controls. Keep FLAC at 384 kHz or below. Off by default.
 - **Cost:** convolution then runs at the higher rate. Measure 44.1 to 176.4 kHz with a FIR on the Pi 3B before offering it there.
 - **Verify:** `go test ./LyrionDSPSettings/ ./LyrionDSPProcessAudio/`. Play 44.1, 48 and 96 kHz tracks and check the rate in the log and a gapless join. For the filters, `go test ./foxStreamResampler/` takes several minutes; `-run 'ParseChoice|SineExact|State'` is the quick check.
 
-#### [ ] X1. 24-bit WAV output with exact length
+#### [ ] X1. Exact length for WAV output
 
 - **Files:** `SqueezeDSP/WavLength.pm` (new), `SqueezeDSP/TemplateConfig.pm`, `SqueezeDSP/Configuration.pm`, `SqueezeDSP/HTML/EN/plugins/SqueezeDSP/live/sqdsp_live.js` (the hidden `pcm` tab and Exact length row), `foxLyrionDSP/LyrionDSPProcessAudio/length.go`, `flacseek.go` and `tail.go` (new), `foxLyrionDSP/LyrionDSPProcessAudio/LyrionDSPProcessAudio.go`, `foxLyrionDSP/LyrionDSPSettings/LyrionDSPSettings.go`
 - **Diff:**
@@ -566,7 +565,7 @@ Our own addition, not from the fork, so there is no diff.
   git diff 72303ff^ 72303ff -- engine/foxLyrionDSP/LyrionDSPProcessAudio/length.go
   ```
 - **Depends on:** P8, G2
-- **Change:** adds a choice to P8's output format (the fork keeps it in `Client.OutputFormat`; use `Environment.OutputFormat`). It offers 24-bit WAV to players that read a WAV header (squeezelite `-W`, UPnP bridges), with the true length stated. Do `template_WAV` and `--wavlength` first; add `--insamples`, `--flacseek` and `--tail` only if a player sticks at the end of a track.
+- **Change:** 24-bit WAV itself came with P8. What is left is stating the true length in the header where the engine does not know it, as for most piped sources, for players that stick at the end of a track. Start with `--wavlength`; add `--insamples`, `--flacseek` and `--tail` only if needed.
 - **Verify:** `go test ./LyrionDSPProcessAudio/ ./LyrionDSPSettings/`. Play to the end of local, Qobuz and radio sources on squeezelite `-W` and a UPnP player, including after a seek.
 
 ### Parked: decide whether you want these first
